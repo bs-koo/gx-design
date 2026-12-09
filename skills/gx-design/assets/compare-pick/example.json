@@ -1,0 +1,102 @@
+{
+  "title": "화면 비교 선택",
+  "roundId": "example-round-1",
+  "scale": 1,
+  "items": [
+    {
+      "id": "CH-01",
+      "title": "검색 입력 칸",
+      "screen": "목록 화면",
+      "layout": "columns",
+      "options": [
+        {
+          "id": "before",
+          "label": "이전",
+          "description": "검색 칸과 검색 버튼 사이에 공간을 둡니다.",
+          "images": [{"id": "main", "caption": "검색 줄", "file": "before.png", "crop": [24, 36, 520, 170]}]
+        },
+        {
+          "id": "after",
+          "label": "이후",
+          "description": "검색 칸을 검색 버튼 앞까지 넓힙니다.",
+          "images": [{"id": "main", "caption": "검색 줄", "file": "after.png", "crop": [24, 36, 520, 170]}]
+        }
+      ]
+    },
+    {
+      "id": "CH-02",
+      "title": "페이지 하단 안내",
+      "screen": "목록 화면 하단",
+      "layout": "stack",
+      "options": [
+        {
+          "id": "before",
+          "label": "이전",
+          "description": "안내를 하단에 고정합니다.",
+          "images": [{"id": "main", "caption": "하단 안내", "file": "before.png", "crop": [20, 475, 900, 110]}]
+        },
+        {
+          "id": "after",
+          "label": "이후",
+          "description": "안내를 목록 바로 아래에 배치합니다.",
+          "images": [{"id": "main", "caption": "하단 안내", "file": "after.png", "crop": [20, 450, 900, 110]}]
+        }
+      ]
+    },
+    {
+      "id": "CH-03",
+      "title": "선택 상태 안내",
+      "screen": "목록의 선택 상태",
+      "layout": "columns",
+      "options": [
+        {
+          "id": "before",
+          "label": "이전",
+          "description": "별도의 선택 상태 문구가 없습니다.",
+          "images": []
+        },
+        {
+          "id": "after",
+          "label": "이후",
+          "description": "선택한 항목 수를 목록 위에 보여줍니다.",
+          "images": [{"id": "main", "caption": "선택한 항목 수", "file": "after.png", "crop": [110, 150, 700, 150]}]
+        }
+      ]
+    },
+    {
+      "id": "CH-04",
+      "title": "목록과 상세 패널",
+      "screen": "목록 상세 화면",
+      "layout": "columns",
+      "options": [
+        {
+          "id": "before",
+          "label": "지금",
+          "description": "목록 아래에 선택한 항목의 상세 정보를 보여줍니다.",
+          "images": [
+            {"id": "main", "caption": "화면 전체", "file": "before.png"},
+            {"id": "detail", "caption": "상세 영역", "file": "before.png", "crop": [48, 220, 520, 220]}
+          ]
+        },
+        {
+          "id": "after",
+          "label": "안 1",
+          "description": "목록 오른쪽에 상세 정보를 배치합니다.",
+          "images": [
+            {"id": "main", "caption": "화면 전체", "file": "after.png"},
+            {"id": "detail", "caption": "상세 영역", "file": "after.png", "crop": [390, 220, 520, 220]}
+          ]
+        },
+        {
+          "id": "alternative",
+          "label": "안 2",
+          "description": "선택한 행 안에서 상세 정보를 펼칩니다.",
+          "images": [
+            {"id": "main", "caption": "화면 전체", "file": "alternative.png"},
+            {"id": "detail", "caption": "상세 영역", "file": "alternative.png", "crop": [130, 255, 520, 220]}
+          ]
+        }
+      ]
+    }
+  ]
+}

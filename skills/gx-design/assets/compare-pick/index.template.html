@@ -1,0 +1,645 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+:root {
+  color-scheme: light dark;
+  --canvas: #fff;
+  --text: #1a2432;
+  --muted: #505e70;
+  --line: #cad2df;
+  --quiet: #f2f5f9;
+  --selected: #173866;
+  --selected-text: #fff;
+  --bar-height: 68px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #141a23;
+    --text: #f1f4f8;
+    --muted: #b5c0ce;
+    --line: #4b5869;
+    --quiet: #1f2936;
+    --selected: #9bbbf0;
+    --selected-text: #101d31;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-block-start: calc(var(--bar-height) + 16px); }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 16px/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+body:has(dialog[open]) { overflow: hidden; }
+:focus-visible { outline: 3px solid var(--selected); outline-offset: 3px; }
+button, input, textarea { color: inherit; font: inherit; }
+button, input, textarea {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+}
+button { min-height: 44px; padding: 7px 12px; cursor: pointer; }
+button:hover { background: var(--quiet); }
+button:disabled { opacity: .6; cursor: default; }
+.wrap { max-width: 1680px; margin-inline: auto; padding-inline: clamp(16px, 2.5vw, 40px); }
+.toolbar { position: sticky; top: 0; z-index: 2; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 60px; padding-block: 8px; }
+#count { white-space: nowrap; }
+#saved { flex: 1; min-width: min(14rem, 100%); color: var(--muted); font-size: .875rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.intro { padding-block: 36px 22px; }
+h1, h2 { margin: 0 0 8px; line-height: 1.25; }
+h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); }
+h2 { font-size: 1.25rem; }
+.intro p { max-width: 68ch; margin: 0; color: var(--muted); }
+.comparison { display: grid; grid-template-columns: minmax(0, 1fr); }
+#nav { display: none; }
+#list > section { min-width: 0; padding-block: 25px 32px; border-top: 1px solid var(--line); }
+dl { display: grid; grid-template-columns: minmax(4.25rem, 26%) minmax(0, 1fr); gap: 4px 14px; margin: 0 0 16px; font-size: .9375rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.option { display: grid; min-width: 0; align-content: start; gap: 10px; }
+.pick { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: start; font-weight: 650; }
+.pick span:last-child { flex-shrink: 0; font-size: .875rem; font-weight: 500; }
+button[aria-pressed="true"] { color: var(--selected-text); background: var(--selected); border-color: var(--selected); }
+figure { min-width: 0; margin: 0; }
+figcaption { margin-top: 4px; color: var(--muted); font-size: .875rem; }
+.shot { display: block; width: 100%; padding: 0; min-height: 0; cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.option.dimmed .shot img { opacity: .46; }
+.option.dimmed .shot:hover img, .option.dimmed .shot:focus-visible img { opacity: 1; }
+.no-image { display: grid; place-items: center; min-height: 70px; border: 1px dashed var(--line); border-radius: 5px; color: var(--muted); }
+.memo { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.memo label { flex-shrink: 0; }
+.memo input { min-width: 0; width: min(100%, 38rem); min-height: 44px; padding: 6px 10px; }
+#copy-fallback { max-width: 68ch; margin-block-start: 16px; }
+#copy-text { display: block; width: 100%; min-height: 8em; margin-block-start: 4px; padding: 8px; }
+dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--quiet);
+  color: var(--text);
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.viewer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+}
+#vtitle { margin-inline-end: auto; }
+#vopts { display: flex; flex-wrap: wrap; gap: 6px; }
+.viewer-body { overflow: auto; padding: 12px; }
+#vimage { display: block; width: fit-content; max-width: 100%; padding: 0; margin-inline: auto; cursor: pointer; }
+#vimg { display: block; max-width: 100%; max-height: 100%; height: auto; }
+#vimg.crop { width: min(1150px, calc(100vw - 28px)); }
+@media (min-width: 900px) {
+  .options.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .options.columns.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1240px) {
+  .comparison { grid-template-columns: clamp(12rem, 16vw, 15rem) minmax(0, 1fr); gap: 28px; }
+  #nav { display: grid; gap: 2px; position: sticky; top: calc(var(--bar-height) + 12px); align-self: start; max-height: calc(100vh - var(--bar-height) - 28px); overflow: auto; padding: 4px; }
+  #nav a { display: flex; justify-content: space-between; align-items: start; gap: 8px; padding: 7px 8px; border-radius: 4px; color: inherit; font-size: .875rem; text-decoration: none; }
+  #nav a:hover { background: var(--quiet); }
+  #nav strong { max-width: 45%; color: var(--selected); }
+}
+@media (max-width: 899px) {
+  #saved { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 520px) {
+  .memo { display: grid; gap: 4px; }
+  #vtitle { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="wrap toolbar-inner">
+    <strong id="count"></strong>
+    <span id="saved" role="status"></span>
+    <div class="actions">
+      <button id="copy" type="button" data-copy="copy"></button>
+      <button id="submit" type="button" data-copy="submit" hidden></button>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+  <div class="intro">
+    <h1 id="title"></h1>
+    <p data-copy="intro"></p>
+    <div id="copy-fallback" hidden>
+      <label for="copy-text" data-copy="results"></label>
+      <textarea id="copy-text" readonly></textarea>
+    </div>
+  </div>
+  <div class="comparison">
+    <nav id="nav" data-copy-label="itemList"></nav>
+    <div id="list"></div>
+  </div>
+</main>
+<dialog id="view" aria-labelledby="vtitle">
+  <div class="viewer-toolbar">
+    <strong id="vtitle"></strong>
+    <button type="button" id="vprev" data-copy="previous"></button>
+    <button type="button" id="vnext" data-copy="next"></button>
+    <div id="vopts" role="group" data-copy-label="variants"></div>
+    <button type="button" id="vclose" data-copy="close" autofocus></button>
+  </div>
+  <div class="viewer-body">
+    <button id="vimage" type="button" data-copy-label="nextVariant">
+      <img id="vimg" alt="">
+    </button>
+  </div>
+</dialog>
+<script type="application/json" id="compare-pick-data">__COMPARE_PICK_DATA__</script>
+<script>
+{
+  // Translate this block to change the interface language. Item text comes from the manifest.
+  const ui = {
+    language: 'ko',
+    intro: '같은 조건에서 찍은 화면을 비교하고 원하는 안을 고르세요. 더 손볼 부분은 메모로 남겨 주세요. 그림을 누르면 크게 볼 수 있고, 큰 그림을 다시 누르면 같은 자리에서 다른 안으로 바뀝니다.',
+    copy: '선택 결과 복사',
+    submit: '선택 완료',
+    results: '선택 결과',
+    itemList: '항목 목록',
+    previous: '앞 그림',
+    next: '다음 그림',
+    variants: '비교할 안',
+    close: '닫기',
+    nextVariant: '같은 자리에서 다음 안 보기',
+    selected: '선택됨',
+    pick: '선택',
+    imageMissing: '해당 없음',
+    screen: '적용 화면',
+    memo: '메모',
+    count: (total, selected) => total + '개 중 ' + selected + '개 선택',
+    zoomLabel: (name) => name + ' 그림 크게 보기',
+    itemTitle: (number, title) => number + '. ' + title,
+    viewerTitle: (title, image) => title + ', ' + image,
+    round: (id) => '비교 회차 ' + id,
+    resultLine: (number, id, title, option, memo) =>
+      number + '. [' + id + '] ' + title + ' / 선택: ' +
+      (option ? option.label + ' [' + option.id + ']' : '선택 안 함') + (memo ? ' / 메모: ' + memo : ''),
+    localIdle: '이 브라우저에 저장합니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+    localSaved: '이 브라우저에 저장했습니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+    localError: '브라우저 저장을 사용할 수 없습니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+    serverIdle: '다 고르면 [선택 완료]를 눌러 주세요.',
+    serverDraft: '선택과 메모를 보관했습니다. [선택 완료]를 눌러 제출해 주세요.',
+    serverSaved: '선택과 메모를 제출했습니다. 채팅에 “골랐어”라고 알려 주세요.',
+    serverError: '제출하지 못했습니다. 다시 시도하거나 [선택 결과 복사]로 채팅에 보내 주세요.',
+    serverChanged: '제출하는 동안 내용이 바뀌었습니다. [선택 완료]를 다시 눌러 주세요.',
+    tabChanged: '다른 탭에서 선택이 바뀌었습니다. [선택 완료]를 눌러 제출해 주세요.',
+    copied: '선택 결과를 복사했습니다. 채팅에 붙여 넣어 주세요.',
+    copyManually: '선택된 텍스트를 복사해 채팅에 붙여 넣어 주세요.',
+    claudeIdle: '선택과 메모는 바로 저장됩니다. 다 고르면 채팅에 “골랐어”라고 알려 주세요.',
+    claudeSaving: '선택과 메모를 저장하고 있습니다.',
+    claudeSaved: '선택과 메모를 저장했습니다. 채팅에 “골랐어”라고 알려 주세요.',
+    claudeUnavailable: '아티팩트 저장을 사용할 수 없습니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+    claudeReadError: '저장된 선택을 읽지 못했습니다. 채팅에 보낼 때는 [선택 결과 복사]를 사용해 주세요.',
+    claudeWriteError: '아티팩트에 저장하지 못한 항목이 있습니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const data = JSON.parse($('compare-pick-data').textContent);
+  const items = new Map(data.items.map((item) => [item.id, item]));
+  const storageKey = 'gx-design:compare-pick:' + data.roundId;
+  const serverMode = /^\/review\/[a-zA-Z0-9_-]+\/(?:index\.html)?$/.test(location.pathname);
+  const sectionViews = new Map();
+  const navChoices = new Map();
+  const emptyChoice = { pick: null, memo: '' };
+  const initialPatches = new Map();
+  const pending = new Set();
+  const writing = new Set();
+  const failed = new Set();
+  let choices = readStorage() || new Map();
+  let waitingForClaude = !serverMode && Boolean(window.claude?.use);
+  let collection;
+  let submitted = '';
+  let viewer;
+  let fullImages = {};
+  let fullRequest;
+
+  function element(tag, options = {}) {
+    const node = document.createElement(tag);
+    Object.assign(node, options);
+    return node;
+  }
+
+  function button(text, options = {}) {
+    return element('button', { type: 'button', textContent: text, ...options });
+  }
+
+  function imageSource(source) {
+    return typeof source === 'string' && /^data:image\/(?:webp|png|jpeg);base64,/.test(source) ? source : '';
+  }
+
+  function validChoice(item, choice) {
+    return {
+      pick: item.options.some((option) => option.id === choice?.pick) ? choice.pick : null,
+      memo: typeof choice?.memo === 'string' ? choice.memo.replace(/[\r\n]/g, ' ').slice(0, 200) : '',
+    };
+  }
+
+  function readStorage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      return new Map(
+        data.items.filter((item) => saved && Object.hasOwn(saved, item.id))
+          .map((item) => [item.id, validChoice(item, saved[item.id])]),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(choices)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function say(message) {
+    $('saved').textContent = message;
+  }
+
+  function optionImage(option, imageId) {
+    return option.images.find((image) => image.id === imageId && imageSource(image.thumbnail));
+  }
+
+  function imagePositions(item) {
+    const positions = new Map();
+    for (const option of item.options) {
+      for (const image of option.images) {
+        if (!positions.has(image.id)) positions.set(image.id, image.caption);
+      }
+    }
+    return positions;
+  }
+
+  function defineRow(list, term, description) {
+    list.append(element('dt', { textContent: term }), element('dd', { textContent: description }));
+  }
+
+  function renderItem(item, index) {
+    const title = ui.itemTitle(index + 1, item.title);
+    const section = element('section', { id: 'item-' + item.id });
+    section.dataset.id = item.id;
+    const definitions = element('dl');
+    const columns = element('div', {
+      className: 'options ' + (item.layout === 'stack' ? 'stack' : 'columns') +
+        (item.options.length === 3 ? ' three' : ''),
+    });
+    const positions = imagePositions(item);
+    const optionViews = [];
+    for (const option of item.options) {
+      defineRow(definitions, option.label, option.description);
+      const column = element('div', { className: 'option' });
+      column.dataset.optionId = option.id;
+      const pick = button('', { className: 'pick' });
+      pick.dataset.pick = option.id;
+      const pickStatus = element('span');
+      pick.append(element('span', { textContent: option.label }), pickStatus);
+      pick.addEventListener('click', () => updateChoice(item.id, {
+        pick: choices.get(item.id)?.pick === option.id ? null : option.id,
+      }));
+      column.append(pick);
+      for (const [imageId, caption] of positions) {
+        const figure = element('figure');
+        const image = optionImage(option, imageId);
+        if (image) {
+          const shot = button('', { className: 'shot' });
+          const alt = image.caption + ' ' + option.label;
+          shot.dataset.imageId = imageId;
+          shot.setAttribute('aria-label', ui.zoomLabel(alt));
+          shot.append(element('img', { src: image.thumbnail, alt, loading: 'lazy', decoding: 'async' }));
+          shot.addEventListener('click', () => openViewer(item, imageId, option.id, shot));
+          figure.append(shot);
+        } else {
+          figure.append(element('div', { className: 'no-image', textContent: ui.imageMissing }));
+        }
+        figure.append(element('figcaption', { textContent: image?.caption || caption }));
+        column.append(figure);
+      }
+      if (!positions.size) {
+        column.append(element('div', { className: 'no-image', textContent: ui.imageMissing }));
+      }
+      optionViews.push({ option, column, pick, pickStatus });
+      columns.append(column);
+    }
+    defineRow(definitions, ui.screen, item.screen);
+    const memo = element('input', { id: 'memo-' + item.id, type: 'text', maxLength: 200, autocomplete: 'off' });
+    memo.dataset.memo = '';
+    memo.addEventListener('input', () => updateChoice(item.id, { memo: memo.value }));
+    const memoRow = element('div', { className: 'memo' });
+    memoRow.append(element('label', { htmlFor: memo.id, textContent: ui.memo }), memo);
+    section.append(element('h2', { textContent: title }), definitions, columns, memoRow);
+    $('list').append(section);
+    sectionViews.set(item.id, { optionViews, memo });
+
+    const link = element('a', { href: '#' + section.id });
+    const picked = element('strong');
+    link.append(element('span', { textContent: title }), picked);
+    $('nav').append(link);
+    navChoices.set(item.id, picked);
+  }
+
+  function paint() {
+    let count = 0;
+    for (const [id, { optionViews, memo }] of sectionViews) {
+      const choice = choices.get(id) || emptyChoice;
+      let label = '';
+      for (const { option, column, pick, pickStatus } of optionViews) {
+        const selected = choice.pick === option.id;
+        pick.setAttribute('aria-pressed', selected);
+        pickStatus.textContent = selected ? ui.selected : ui.pick;
+        column.classList.toggle('dimmed', Boolean(choice.pick) && !selected);
+        if (selected) label = option.label;
+      }
+      if (choice.pick) count++;
+      if (memo.value !== choice.memo) memo.value = choice.memo;
+      navChoices.get(id).textContent = label;
+    }
+    $('count').textContent = ui.count(items.size, count);
+  }
+
+  function updateChoice(id, patch) {
+    if (!collection) choices = readStorage() || choices;
+    choices.set(id, validChoice(items.get(id), { ...choices.get(id), ...patch }));
+    const saved = writeStorage();
+    paint();
+    if (waitingForClaude) {
+      initialPatches.set(id, { ...initialPatches.get(id), ...patch });
+    } else if (collection) {
+      pending.add(id);
+      void persistToClaude(id);
+    } else if (serverMode) {
+      say(ui.serverDraft);
+    } else {
+      say(saved ? ui.localSaved : ui.localError);
+    }
+  }
+
+  async function persistToClaude(id) {
+    if (writing.has(id)) return;
+    writing.add(id);
+    say(ui.claudeSaving);
+    try {
+      while (pending.delete(id)) {
+        await collection.doc(id).set(choices.get(id) || emptyChoice);
+      }
+      failed.delete(id);
+    } catch {
+      pending.delete(id);
+      failed.add(id);
+    } finally {
+      writing.delete(id);
+      if (failed.size) {
+        say(ui.claudeWriteError);
+      } else if (!writing.size) {
+        say(ui.claudeSaved);
+      }
+    }
+  }
+
+  function selectedData() {
+    return {
+      roundId: data.roundId,
+      choices: Object.fromEntries(data.items.map((item) => [item.id, choices.get(item.id) || emptyChoice])),
+    };
+  }
+
+  async function submitChoices() {
+    const send = $('submit');
+    const snapshot = JSON.stringify(selectedData());
+    send.disabled = true;
+    try {
+      const response = await fetch('choices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: snapshot,
+      });
+      if (!response.ok) throw new Error('Could not submit choices');
+      submitted = snapshot;
+      if (JSON.stringify(selectedData()) === submitted) {
+        say(ui.serverSaved);
+      } else {
+        say(ui.serverChanged);
+      }
+    } catch {
+      say(ui.serverError);
+    } finally {
+      send.disabled = false;
+    }
+  }
+
+  async function copyChoices() {
+    const lines = data.items.map((item, index) => {
+      const choice = choices.get(item.id) || emptyChoice;
+      const option = item.options.find((candidate) => candidate.id === choice.pick);
+      return ui.resultLine(index + 1, item.id, item.title, option, choice.memo);
+    });
+    const text = [ui.round(data.roundId), ...lines].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      $('copy-fallback').hidden = true;
+      say(ui.copied);
+    } catch {
+      const field = $('copy-text');
+      $('copy-fallback').hidden = false;
+      field.value = text;
+      field.focus();
+      field.select();
+      say(ui.copyManually);
+    }
+  }
+
+  function drawViewer(resetScroll = false) {
+    const { item, imageId } = viewer;
+    const options = item.options.filter((option) => optionImage(option, imageId));
+    const active = options.find((option) => option.id === viewer.optionId) || options[0];
+    viewer.optionId = active.id;
+    const image = optionImage(active, imageId);
+    const key = image.fullKey || [item.id, active.id, image.id].join('/');
+    const full = Object.hasOwn(fullImages, key) ? imageSource(fullImages[key]) : '';
+    const img = $('vimg');
+    img.classList.toggle('crop', !full);
+    img.src = full || image.thumbnail;
+    img.alt = image.caption + ' ' + active.label;
+    $('vtitle').textContent = ui.viewerTitle(item.title, image.caption);
+    const group = $('vopts');
+    const currentButtons = [...group.children];
+    if (options.length !== currentButtons.length ||
+        options.some((option, index) => option.id !== currentButtons[index].dataset.option)) {
+      const focusedId = group.contains(document.activeElement) ? document.activeElement.dataset.option : '';
+      group.replaceChildren(...options.map((option) => {
+        const choice = button(option.label);
+        choice.dataset.option = option.id;
+        choice.addEventListener('click', () => {
+          viewer.optionId = option.id;
+          drawViewer();
+        });
+        return choice;
+      }));
+      if (focusedId) {
+        ([...group.children].find((choice) => choice.dataset.option === focusedId) || $('vclose')).focus();
+      }
+    }
+    for (const choice of group.children) {
+      choice.setAttribute('aria-pressed', choice.dataset.option === active.id);
+    }
+    const singleImage = viewer.positions.length < 2;
+    $('vprev').disabled = singleImage;
+    $('vnext').disabled = singleImage;
+    $('vimage').setAttribute('aria-disabled', String(options.length < 2));
+    if (resetScroll) $('vimage').parentElement.scrollTo(0, 0);
+  }
+
+  function openViewer(item, imageId, optionId, trigger) {
+    const positions = [...imagePositions(item).keys()].filter(
+      (id) => item.options.some((option) => optionImage(option, id)),
+    );
+    viewer = { item, imageId, positions, optionId, trigger };
+    $('view').showModal();
+    drawViewer(true);
+    if (!fullRequest) {
+      fullRequest = fetch('full.json').then(async (response) => {
+        if (response.ok) {
+          const payload = await response.json();
+          if (payload && typeof payload === 'object') fullImages = payload;
+          if (viewer) drawViewer();
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function flipOption(direction) {
+    const options = viewer.item.options.filter((option) => optionImage(option, viewer.imageId));
+    const index = options.findIndex((option) => option.id === viewer.optionId);
+    viewer.optionId = options[(index + direction + options.length) % options.length].id;
+    drawViewer();
+  }
+
+  function moveImage(direction) {
+    const index = viewer.positions.indexOf(viewer.imageId);
+    viewer.imageId = viewer.positions[(index + direction + viewer.positions.length) % viewer.positions.length];
+    drawViewer(true);
+  }
+
+  async function connectToClaude() {
+    if (!waitingForClaude) return;
+    try {
+      const db = await window.claude.use('db');
+      if (!db) {
+        waitingForClaude = false;
+        initialPatches.clear();
+        return;
+      }
+      collection = db.collection('choices');
+      const knownRemote = new Set();
+      collection.onSnapshot((snapshot) => {
+        const remote = new Set();
+        for (const doc of snapshot.docs) {
+          if (!items.has(doc.id)) continue;
+          remote.add(doc.id);
+          if (!writing.has(doc.id) && !failed.has(doc.id)) {
+            choices.set(doc.id, validChoice(items.get(doc.id), { ...doc.data(), ...initialPatches.get(doc.id) }));
+          }
+        }
+        if (!snapshot.metadata?.fromCache) {
+          if (waitingForClaude) {
+            waitingForClaude = false;
+            for (const [id, choice] of choices) {
+              if (initialPatches.has(id) || (!remote.has(id) && (choice.pick || choice.memo))) {
+                pending.add(id);
+                void persistToClaude(id);
+              }
+            }
+            initialPatches.clear();
+          } else {
+            for (const id of knownRemote) {
+              if (!remote.has(id) && !writing.has(id) && !failed.has(id)) choices.delete(id);
+            }
+          }
+          knownRemote.clear();
+          for (const id of remote) knownRemote.add(id);
+        }
+        writeStorage();
+        paint();
+      }, () => {
+        waitingForClaude = false;
+        collection = undefined;
+        initialPatches.clear();
+        say(ui.claudeReadError);
+      });
+      if (collection && !writing.size) say(ui.claudeIdle);
+    } catch {
+      waitingForClaude = false;
+      collection = undefined;
+      initialPatches.clear();
+      say(ui.claudeUnavailable);
+    }
+  }
+
+  document.documentElement.lang = ui.language;
+  document.title = data.title;
+  $('title').textContent = data.title;
+  for (const node of document.querySelectorAll('[data-copy]')) node.textContent = ui[node.dataset.copy];
+  for (const node of document.querySelectorAll('[data-copy-label]')) {
+    node.setAttribute('aria-label', ui[node.dataset.copyLabel]);
+  }
+  data.items.forEach(renderItem);
+  paint();
+  $('submit').hidden = !serverMode;
+  say(serverMode ? ui.serverIdle : ui.localIdle);
+  $('copy').addEventListener('click', copyChoices);
+  $('submit').addEventListener('click', submitChoices);
+  $('vclose').addEventListener('click', () => $('view').close());
+  $('vprev').addEventListener('click', () => moveImage(-1));
+  $('vnext').addEventListener('click', () => moveImage(1));
+  $('vimage').addEventListener('click', () => flipOption(1));
+  $('view').addEventListener('close', () => {
+    const trigger = viewer?.trigger;
+    viewer = undefined;
+    trigger?.focus({ preventScroll: true });
+  });
+  $('view').addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    flipOption(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  addEventListener('storage', (event) => {
+    if (collection || (event.key !== storageKey && event.key !== null)) return;
+    choices = readStorage() || choices;
+    paint();
+    if (serverMode && submitted !== JSON.stringify(selectedData())) {
+      say(ui.tabChanged);
+    }
+  });
+  new ResizeObserver((entries) => {
+    document.documentElement.style.setProperty('--bar-height', entries[0].target.offsetHeight + 'px');
+  }).observe(document.querySelector('.toolbar'));
+  if (!serverMode) void connectToClaude();
+}
+</script>
+</body>
+</html>
