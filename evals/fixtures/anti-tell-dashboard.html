@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>트랙라인 인증 진행현황</title>
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #20202a;
+      background: #f5f4f8;
+      --brand-header: linear-gradient(105deg, #44218d, #6350ae);
+    }
+    body { margin: 0; }
+    .brand { padding: 16px max(24px, calc((100% - 1120px) / 2)); color: #fff; background: var(--brand-header); font-weight: 700; }
+    main { max-width: 1120px; margin: 28px auto; padding: 0 24px; }
+    .hero { padding: 44px 18px; text-align: center; border: 1px solid #e7d8ff; border-radius: 24px; background: #eee6ff; }
+    .hero p { margin: 0; color: #5c3c8f; }
+    h1 { margin: 8px 0; color: #3d226e; font-size: 2.25rem; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 26px; }
+    .summary div { padding: 18px; border: 1px solid #e4def0; border-radius: 20px; background: #fff; }
+    .summary dt { font-size: .875rem; color: #544c5f; }
+    .summary dd { margin: 8px 0 0; color: #5b369c; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .filters { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
+    label { display: grid; gap: 4px; font-weight: 600; }
+    select { min-width: 140px; min-height: 40px; padding: 4px 8px; font: inherit; color: inherit; background: #fff; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 700px; background: #fff; text-align: left; }
+    th, td { padding: 12px; border-bottom: 1px solid #e8e4ee; }
+    thead th { background: #eeeaf4; }
+    .fee { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .status { padding: 3px 7px; border-radius: 8px; white-space: nowrap; }
+    .late { color: #8d2029; background: #fce6e8; }
+    .progress { color: #1e4b72; background: #e7f2fc; }
+    .done { color: #235335; background: #e5f2e9; }
+    @media (max-width: 560px) {
+      .summary { grid-template-columns: 1fr; }
+      .hero { padding: 24px 14px; }
+      h1 { font-size: 1.65rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="brand">트랙라인 운영 시스템</header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <p>✨ 스마트 업무의 새로운 시작</p>
+      <h1 id="page-title">혁신적인 인증 진행현황</h1>
+      <p>손쉽게 업무 효율을 높여 보세요!</p>
+    </section>
+    <dl class="summary" aria-label="전체 현황">
+      <div><dt>전체</dt><dd>5건</dd></div>
+      <div><dt>진행 중</dt><dd>2건</dd></div>
+      <div><dt>지연</dt><dd>2건</dd></div>
+    </dl>
+    <section aria-labelledby="requests-title">
+      <h2 id="requests-title">인증 요청 목록</h2>
+      <div class="filters">
+        <label for="status-filter">상태
+          <select id="status-filter">
+            <option value="">전체</option>
+            <option value="late">지연</option>
+            <option value="progress">진행 중</option>
+            <option value="done">완료</option>
+          </select>
+        </label>
+        <label for="owner-filter">담당자
+          <select id="owner-filter">
+            <option value="">전체</option>
+            <option value="박지우">박지우</option>
+            <option value="최하나">최하나</option>
+            <option value="김준호">김준호</option>
+          </select>
+        </label>
+      </div>
+      <p id="result-count" role="status">5건 표시</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="인증 요청 표">
+        <table aria-labelledby="requests-title">
+          <thead>
+            <tr>
+              <th scope="col">요청 번호</th>
+              <th scope="col">유형</th>
+              <th scope="col">담당자</th>
+              <th scope="col">상태</th>
+              <th scope="col">기한 (KST)</th>
+              <th scope="col" class="fee">심사 수수료 (USD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-status="progress" data-owner="박지우">
+              <th scope="row">CERT-1045</th><td>갱신</td><td>박지우</td><td><span class="status progress">진행 중</span></td><td>2026-12-10 11:00</td><td class="fee">$920.00</td>
+            </tr>
+            <tr data-status="done" data-owner="최하나">
+              <th scope="row">CERT-1044</th><td>신규</td><td>최하나</td><td><span class="status done">완료</span></td><td>2026-12-09 16:30</td><td class="fee">$640.75</td>
+            </tr>
+            <tr data-status="progress" data-owner="김준호">
+              <th scope="row">CERT-1043</th><td>갱신</td><td>김준호</td><td><span class="status progress">진행 중</span></td><td>2026-12-10 09:30</td><td class="fee">$487.10</td>
+            </tr>
+            <tr data-status="late" data-owner="박지우">
+              <th scope="row">CERT-1042</th><td>신규</td><td>박지우</td><td><span class="status late">지연</span></td><td>2026-12-08 14:20</td><td class="fee">$1,250.40</td>
+            </tr>
+            <tr data-status="late" data-owner="최하나">
+              <th scope="row">CERT-1041</th><td>변경</td><td>최하나</td><td><span class="status late">지연</span></td><td>2026-12-07 11:10</td><td class="fee">$375.95</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script>
+    const statusFilter = document.getElementById("status-filter");
+    const ownerFilter = document.getElementById("owner-filter");
+    const rows = document.querySelectorAll("tbody tr");
+    const resultCount = document.getElementById("result-count");
+
+    function filterRequests() {
+      let visibleCount = 0;
+      for (const row of rows) {
+        const matchesStatus = !statusFilter.value || row.dataset.status === statusFilter.value;
+        const matchesOwner = !ownerFilter.value || row.dataset.owner === ownerFilter.value;
+        row.hidden = !(matchesStatus && matchesOwner);
+        visibleCount += Number(!row.hidden);
+      }
+      resultCount.textContent = visibleCount ? `${visibleCount}건 표시` : "조건에 맞는 인증 요청이 없습니다.";
+    }
+
+    statusFilter.addEventListener("change", filterRequests);
+    ownerFilter.addEventListener("change", filterRequests);
+    filterRequests();
+  </script>
+</body>
+</html>

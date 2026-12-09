@@ -68,7 +68,7 @@ class CoreModeInterviewTests(unittest.TestCase):
                 self.assertIn("## 시작 분기와 읽기 지도", doc)
                 routing = doc.split("## 시작 분기와 읽기 지도", 1)[1].split("\n## ", 1)[0]
                 self.assertIn("미확정 핵심 의도가 있을 때만", routing)
-                self.assertIn("방향이 열려 있을 때만", routing)
+                self.assertIn("방향이 열려 있거나 후보 비교를 요청한 경우", routing)
                 self.assertIn("대상과 필요한 의존 자료만", routing)
         host = read_doc("skills/gx-design/HOST-COMPAT.md")
         self.assertIn("변경되지 않은 세션에서는 한 번", host)
@@ -86,7 +86,8 @@ class CoreModeInterviewTests(unittest.TestCase):
         doc = read_doc("skills/gx-design/DESIGN-IT-TWICE.md")
         self.assertIn("추천 스케치 1안", doc)
         self.assertIn("비교 1안", doc)
-        self.assertIn("전체 모드·명시적 3안", doc)
+        self.assertIn("후보 수 미지정 · 전체 모드", doc)
+        self.assertIn("사용자 지정이 모드 기본값에 우선", doc)
         self.assertIn("실질적으로 다른", doc)
         self.assertNotIn("스케치 3안**에서", doc)
 

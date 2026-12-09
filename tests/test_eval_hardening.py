@@ -6,13 +6,14 @@ import io
 import json
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
+
+from evals import process_transport
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -259,89 +260,85 @@ class ScoreOutcomeTests(unittest.TestCase):
 
 
 class ProcessCleanupTests(unittest.TestCase):
+    # Cold Python starts on Windows can consume several seconds before a
+    # descendant exists. Give real subprocess startup a bounded allowance.
+    STARTUP_LIMIT = 30
+    CHILD_WATCHDOG = 60
+
+    def parent_command(self, root, *, inherited_output=False, stay_running=False):
+        started, release, mutation = (root / name for name in ("started", "release", "late-write.txt"))
+        child = (
+            "from pathlib import Path\n"
+            "import time\n"
+            f"Path({str(started)!r}).touch()\n"
+            f"release = Path({str(release)!r})\n"
+            f"deadline = time.monotonic() + {self.CHILD_WATCHDOG}\n"
+            "while not release.exists() and time.monotonic() < deadline: time.sleep(.02)\n"
+            f"if release.exists(): Path({str(mutation)!r}).write_text('continued')\n"
+        )
+        output = "" if inherited_output else ", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL"
+        action = f"time.sleep({self.CHILD_WATCHDOG})" if stay_running else "print('parent finished', flush=True)"
+        parent = (
+            "from pathlib import Path\n"
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-c', {child!r}]{output})\n"
+            f"started = Path({str(started)!r})\n"
+            f"deadline = time.monotonic() + {self.STARTUP_LIMIT}\n"
+            "while not started.exists() and time.monotonic() < deadline: time.sleep(.02)\n"
+            "if not started.exists(): raise RuntimeError('descendant never started')\n"
+            f"{action}\n"
+        )
+        return [sys.executable, "-c", parent]
+
+    def assert_descendant_stopped(self, root):
+        self.assertTrue((root / "started").exists(), "The real descendant must start before cleanup")
+        # A surviving child would observe the release and write this file.
+        (root / "release").touch()
+        time.sleep(.35)
+        self.assertFalse((root / "late-write.txt").exists(), "Descendant changed files after return")
+
     def test_normal_exit_with_inherited_child_output_is_not_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:
-            child = "import time;time.sleep(10)"
-            parent = ("import subprocess,sys; "
-                      f"subprocess.Popen([sys.executable,'-c',{child!r}]); "
-                      "print('parent finished',flush=True)")
-            code, out, err = runner._run_turn([sys.executable, "-c", parent], "", dict(os.environ), Path(tmp), 3)
+            root = Path(tmp)
+            command = self.parent_command(root, inherited_output=True)
+            code, out, err = process_transport.run_turn(command, "", dict(os.environ), root, self.STARTUP_LIMIT)
             self.assertEqual(code, 0, err)
             self.assertIn("parent finished", out)
             self.assertNotIn("[timeout", err)
+            self.assert_descendant_stopped(root)
 
     def test_normal_exit_cleans_up_surviving_descendants(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            started, release, mutation = (root / name for name in ("started.json", "release", "late-write.txt"))
-            child = ("import json,os,pathlib,time; "
-                     f"pathlib.Path({str(started)!r}).write_text(json.dumps({{'pid':os.getpid()}})); "
-                     f"release=pathlib.Path({str(release)!r}); deadline=time.monotonic()+12\n"
-                     "while not release.exists() and time.monotonic()<deadline: time.sleep(.02)\n"
-                     f"if release.exists(): pathlib.Path({str(mutation)!r}).write_text('continued')\n")
-            parent = ("import pathlib,subprocess,sys,time; "
-                      f"subprocess.Popen([sys.executable,'-c',{child!r}],"
-                      "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); "
-                      f"started=pathlib.Path({str(started)!r}); deadline=time.monotonic()+5\n"
-                      "while not started.exists() and time.monotonic()<deadline: time.sleep(.02)\n")
-            child_pid = None
-            try:
-                code, _, _ = runner._run_turn([sys.executable, "-c", parent], "", dict(os.environ), root, 10)
-                self.assertEqual(code, 0)
-                self.assertTrue(started.exists())
-                child_pid = json.loads(started.read_text())["pid"]
-                release.write_text("go")
-                time.sleep(.35)
-                self.assertFalse(mutation.exists(), "Descendant survived normal CLI completion")
-            finally:
-                if child_pid is None and started.exists():
-                    child_pid = json.loads(started.read_text())["pid"]
-                if child_pid:
-                    try:
-                        os.kill(child_pid, signal.SIGTERM)
-                    except (ProcessLookupError, PermissionError):
-                        pass
+            command = self.parent_command(root)
+            code, _, err = process_transport.run_turn(command, "", dict(os.environ), root, self.STARTUP_LIMIT)
+            self.assertEqual(code, 0, err)
+            self.assert_descendant_stopped(root)
 
     def test_timeout_stops_descendants_before_returning(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            started = root / "started.json"
-            release = root / "release"
-            mutation = root / "late-write.txt"
-            # The descendant writes only if it survives _run_turn returning and release.
-            child = ("import json,os,pathlib,time; "
-                     f"pathlib.Path({str(started)!r}).write_text(json.dumps({{'pid':os.getpid()}})); "
-                     f"release=pathlib.Path({str(release)!r}); "
-                     f"mutation=pathlib.Path({str(mutation)!r}); "
-                     "deadline=time.monotonic()+12\n"
-                     "while not release.exists() and time.monotonic()<deadline: time.sleep(.02)\n"
-                     "if release.exists(): mutation.write_text('continued')\n")
-            parent = ("import subprocess,sys,time; "
-                      f"subprocess.Popen([sys.executable,'-c',{child!r}],"
-                      "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(20)")
-            child_pid = None
-            try:
-                code, _, stderr = runner._run_turn([sys.executable, "-c", parent], "", dict(os.environ), root, 3)
-                self.assertEqual(code, -1)
-                self.assertIn("timeout", stderr)
-                self.assertTrue(started.exists(), "The real descendant must start before timeout")
-                child_pid = json.loads(started.read_text())["pid"]
-                release.write_text("go")
-                time.sleep(.35)
-                self.assertFalse(mutation.exists(), "Descendant changed files after timeout returned")
-            finally:
-                if child_pid is None and started.exists():
-                    child_pid = json.loads(started.read_text())["pid"]
-                if child_pid:
-                    try:
-                        os.kill(child_pid, signal.SIGTERM)
-                    except (ProcessLookupError, PermissionError):
-                        pass
+            command = self.parent_command(root, stay_running=True)
+            started = root / "started"
+
+            def deadline_clock():
+                # Expire the transport's clock as soon as the real descendant is
+                # ready. Its startup still has the hard wall-clock limit above.
+                elapsed_after_ready = self.STARTUP_LIMIT if started.exists() else 0
+                return time.monotonic() + elapsed_after_ready
+
+            with patch.object(process_transport, "monotonic", side_effect=deadline_clock):
+                code, _, stderr = process_transport.run_turn(command, "", dict(os.environ), root, self.STARTUP_LIMIT)
+            self.assertEqual(code, -1)
+            self.assertIn("timeout", stderr)
+            self.assert_descendant_stopped(root)
 
     def test_success_preserves_stdin_stdout_stderr_and_exit_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             command = [sys.executable, "-c", "import sys; sys.stdin.reconfigure(encoding='utf-8'); sys.stdout.reconfigure(encoding='utf-8'); print(sys.stdin.read()); print('diagnostic',file=sys.stderr); sys.exit(7)"]
-            code, stdout, stderr = runner._run_turn(command, "한글 prompt", dict(os.environ), Path(tmp), 10)
+            code, stdout, stderr = process_transport.run_turn(
+                command, "한글 prompt", dict(os.environ), Path(tmp), self.STARTUP_LIMIT
+            )
             self.assertEqual(code, 7)
             self.assertEqual(stdout.strip(), "한글 prompt")
             self.assertIn("diagnostic", stderr)

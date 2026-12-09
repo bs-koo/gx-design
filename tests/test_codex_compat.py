@@ -5,6 +5,7 @@ import struct
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,37 @@ def parse_frontmatter(path):
         if separator and key.strip():
             fields[key.strip()] = value.strip().strip("\"'")
     return fields
+
+
+def markdown_body_lines(path):
+    fence = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is None:
+            if marker:
+                fence = marker[1]
+            else:
+                yield line
+        elif marker and marker[1].startswith(fence) and not marker[2].strip():
+            fence = None
+
+
+def markdown_heading_ids(lines):
+    ids = set()
+    for line in lines:
+        heading = re.match(r"^ {0,3}#{1,6}[ \t]+(.+)$", line)
+        if not heading:
+            continue
+        title = re.sub(r"[ \t]+#+[ \t]*$", "", heading[1]).strip().lower()
+        base = re.sub(r"[^\w\s-]", "", title)
+        base = re.sub(r"\s", "-", base)
+        identifier = base
+        suffix = 1
+        while identifier in ids:
+            identifier = f"{base}-{suffix}"
+            suffix += 1
+        ids.add(identifier)
+    return ids
 
 
 def runtime_dependency_violations(text):
@@ -154,14 +186,26 @@ class CodexCompatibilityTests(unittest.TestCase):
                 self.assertEqual(frontmatter["name"], path.parent.name)
 
     def test_local_skill_links_resolve(self):
-        for path in (ROOT / "skills").rglob("*.md"):
-            content = path.read_text(encoding="utf-8")
-            for target in re.findall(r"\]\(([^)]+)\)", content):
-                target = target.split("#", 1)[0]
-                if not target or "://" in target or target.startswith("mailto:"):
+        active_docs = [ROOT / "README.md", ROOT / "docs/codex-skill-maintenance.md",
+                       ROOT / "evals/README.md", ROOT / "evals/rubric.md"]
+        active_docs.extend((ROOT / "skills").rglob("*.md"))
+        active_docs.extend((ROOT / "agents").glob("*.md"))
+        headings_by_path = {}
+        for path in active_docs:
+            if not path.is_file():
                     continue
+            body = "\n".join(markdown_body_lines(path))
+            for target in re.findall(r"\]\(([^)]+)\)", body):
+                if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target):
+                    continue
+                filename, _, fragment = target.partition("#")
+                destination = (path.parent / unquote(filename)).resolve() if filename else path
                 with self.subTest(source=path.relative_to(ROOT), target=target):
-                    self.assertTrue((path.parent / target).exists())
+                    self.assertTrue(destination.exists(), "target path is missing")
+                    if fragment and destination.suffix.lower() == ".md":
+                        if destination not in headings_by_path:
+                            headings_by_path[destination] = markdown_heading_ids(markdown_body_lines(destination))
+                        self.assertIn(unquote(fragment), headings_by_path[destination], "target heading is missing")
 
     def test_readme_explains_both_install_paths(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -1,5 +1,4 @@
 """Exercise the observation helper in a real local headless browser when available."""
-import importlib.util
 import json
 import os
 import shutil
@@ -12,16 +11,10 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from evals.process_transport import run_turn
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/gx-design/scripts/observe-ui.js"
-
-
-def load_eval_runner():
-    spec = importlib.util.spec_from_file_location("browser_probe_eval_runner", ROOT / "evals/run_eval.py")
-    loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
-    return loaded
 
 
 def stop_owned_process_tree(pid):
@@ -71,17 +64,15 @@ def run_browser_probe(node, browser, fixture, profile_parent, timeout=55):
     if os.name == "nt":
         # Keep Node and every Chrome descendant in one Job Object. Unlike
         # taskkill /T, this still tracks children after their parent exits.
-        eval_runner = load_eval_runner()
         try:
-            returncode, stdout, stderr = eval_runner._run_turn(command, "", env, ROOT, timeout)
+            returncode, stdout, stderr = run_turn(command, "", env, ROOT, timeout)
             if returncode == -1:
                 raise subprocess.TimeoutExpired(command, timeout, stdout.encode(), stderr.encode())
             return subprocess.CompletedProcess(command, returncode, stdout.encode(), stderr.encode())
         finally:
             cleanup_browser_profiles(profile_parent)
-    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     proc = subprocess.Popen(command,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, **options)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, start_new_session=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
         return subprocess.CompletedProcess(proc.args, proc.returncode, stdout, stderr)

@@ -1,6 +1,8 @@
 """Deterministic harness tests; these do not measure real model quality."""
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -74,6 +76,14 @@ class DialogueRunnerTests(unittest.TestCase):
         result, calls = self.run_case(scenario([checkpoint()]), [signal("completed", [])])
         self.assertEqual(len(calls), 1)
         self.assertEqual(result["stop_reason"], "completed")
+
+    def test_dry_run_defaults_to_the_current_dialogue_suite(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as results, contextlib.redirect_stdout(output):
+            result = runner.main(["--dry-run", "--scenario", "T11", "--codex-bin", "codex",
+                                  "--results-dir", results])
+        self.assertEqual(result, 0)
+        self.assertIn("T11-core", output.getvalue())
 
     def test_unexpected_pending_question_does_not_receive_fixed_answer(self):
         other = dict(DECISION, id="budget", required=True, status="unresolved")
