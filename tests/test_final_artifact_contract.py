@@ -30,13 +30,10 @@ class FinalArtifactContractTests(unittest.TestCase):
         self.assertNotIn("Major 이하는 기록만", text)
 
     def test_accepted_exception_is_not_a_fixed_pass(self):
-        for path in ("skills/gx-design/REVIEW-AXES.md", "skills/creative-review/SKILL.md"):
-            with self.subTest(path=path):
-                text = doc(path)
-                self.assertIn("예외 수용", text)
-                self.assertIn("해결된 통과", text)
-                self.assertIn("수정 필요", text)
-                self.assertIn("미검증", text)
+        text = doc("skills/gx-design/REVIEW-AXES.md")
+        for field in ("예외 수용", "해결된 통과", "수정 필요", "미검증"):
+            self.assertIn(field, text)
+        self.assertIn("REVIEW-AXES.md", doc("skills/creative-review/SKILL.md"))
 
     def test_revalidation_follows_impact_across_axes_and_journeys(self):
         text = doc("skills/gx-design/REVIEW-AXES.md")
@@ -70,12 +67,23 @@ class FinalArtifactContractTests(unittest.TestCase):
         self.assertNotIn("실물 제작 여부를 물었다(", text)
         self.assertNotIn("순수 문서만 남는 경우가 아니면 게이트를 생략하지", text)
 
+    def test_production_accepts_confirmed_input_for_each_route(self):
+        text = doc("skills/creative-production/SKILL.md")
+        for route, evidence in (
+            ("전략 선택 뒤 제작", "선택된 전략"),
+            ("확정된 요청으로 바로 제작", "확정된 브리프"),
+            ("범위가 확정된 기존 화면 수정", "승인된 진단"),
+        ):
+            with self.subTest(route=route):
+                row = next(line for line in text.splitlines() if line.startswith(f"| {route} |"))
+                self.assertIn(evidence, row)
+        self.assertNotIn("1. 승인된 전략 파일을 확인한다.", text)
+
     def test_each_region_has_purpose_behavior_and_format(self):
-        for path in ("skills/gx-design/PRODUCTION-HANDOFF.md", "skills/creative-production/SKILL.md"):
-            with self.subTest(path=path):
-                text = doc(path)
-                for field in ("영역별", "사용 목적", "실제 동작", "연출", "형식", "CTA", "폼"):
-                    self.assertIn(field, text)
+        text = doc("skills/gx-design/PRODUCTION-HANDOFF.md")
+        for field in ("영역별", "사용 목적", "실제 동작", "연출", "형식", "CTA", "폼"):
+            self.assertIn(field, text)
+        self.assertIn("PRODUCTION-HANDOFF.md", doc("skills/creative-production/SKILL.md"))
 
     def test_b_review_observes_before_raw_logs_and_has_runnable_handoff(self):
         text = doc("skills/gx-design/REVIEW-AXES.md")
@@ -85,11 +93,11 @@ class FinalArtifactContractTests(unittest.TestCase):
         self.assertNotIn("VISUAL-QUALITY.md의 렌더 품질 로그 포함", text)
 
     def test_producer_returns_version_evidence_and_respects_prompt_only_scope(self):
-        for path in ("skills/creative-production/SKILL.md", "agents/creative-producer.md"):
-            with self.subTest(path=path):
-                text = doc(path)
-                for field in ("버전 또는 해시", "변경 ID", "미검증", "프롬프트만", "생성을 추가하지"):
-                    self.assertIn(field, text)
+        text = doc("skills/creative-production/SKILL.md")
+        for field in ("버전 또는 해시", "변경 ID", "미검증", "PRODUCTION-HANDOFF.md"):
+            self.assertIn(field, text)
+        self.assertIn("프롬프트만", doc("skills/gx-design/PRODUCTION-HANDOFF.md"))
+        self.assertIn("creative-production", doc("agents/creative-producer.md"))
 
     def test_static_actual_size_check_is_reachable_without_video_section(self):
         text = doc("skills/gx-design/VISUAL-QUALITY.md")
@@ -102,20 +110,19 @@ class FinalArtifactContractTests(unittest.TestCase):
             self.assertIn(term, text)
         self.assertNotIn("리서치를 경량 실행(통합 리포트 1개)", text)
 
-    def test_core_strategy_allows_one_recommendation_and_only_needed_comparison(self):
+    def test_run_budget_references_the_strategy_candidate_contract(self):
         text = doc("skills/gx-design/RUN-BUDGET.md")
-        for term in ("핵심 모드", "추천 1안", "비교 1안", "명시적 3안", "전체 모드"):
-            self.assertIn(term, text)
-        self.assertNotIn("한 주체가 스케치 3안을 쓴다", text)
+        self.assertIn("](DESIGN-IT-TWICE.md)", text)
 
     def test_capture_budget_is_risk_based_and_rules_are_cached(self):
         visual = doc("skills/gx-design/VISUAL-QUALITY.md")
-        self.assertIn("대표 상태 1개", visual)
-        self.assertIn("일괄", visual)
+        self.assertIn("RUN-BUDGET.md#단순-작업의-경량-실행-기본값", visual)
         self.assertNotIn("대표 화면) 2~3장을 먼저 렌더", visual)
         self.assertNotIn("검수 축 B는 이 문서 전체를 읽는다", visual)
         budget = doc("skills/gx-design/RUN-BUDGET.md")
-        self.assertIn("세션당 한 번", budget)
+        self.assertIn("대표 상태 1개", budget)
+        self.assertIn("일괄", budget)
+        self.assertIn("실행 맥락별 세션당 한 번", budget)
         self.assertIn("변경되지 않은 규칙", budget)
         self.assertIn("현재 매체·축", budget)
 

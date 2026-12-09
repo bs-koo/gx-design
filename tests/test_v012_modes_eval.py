@@ -345,16 +345,16 @@ class V012AnchorTests(unittest.TestCase):
         motion = read_doc("skills/gx-design/MOTION.md")
         self.assertIn("[요청에서 확정]", redesign)
         self.assertIn("점검 전용은 이 보고로 완료한다", redesign)
-        self.assertIn("명시된 수정 ID 집합", redesign)
+        self.assertIn("선택된 진단 ID", redesign)
         self.assertIn("관찰법", motion)
         self.assertIn("ID 계약", review)
         self.assertIn("독립 검수(별도 맥락)", review)
         self.assertIn("재열람 기반 자체 검수", review)
         self.assertIn("선택 게이트 미통과", budget)
 
-    def test_readme_mentions_run_budget_and_eval_set(self) -> None:
+    def test_readme_links_to_budget_strategy_and_eval_guides(self) -> None:
         text = read_doc("README.md")
-        for term in ("RUN-BUDGET.md", "evals/README.md", "스케치", "실행량"):
+        for term in ("RUN-BUDGET.md", "evals/README.md", "DESIGN-IT-TWICE.md", "실행량"):
             with self.subTest(term=term):
                 self.assertTrue(term in text, f"README.md must contain {term!r}")
 

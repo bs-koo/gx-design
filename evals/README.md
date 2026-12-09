@@ -4,9 +4,11 @@
 
 | 구성 | 역할 |
 |---|---|
-| `dialogue-scenarios/T01–T23*.json` | 승인된 제안의 23개 수용 사례. 실제 모델 실행은 아직 하지 않은 검토용 fixture |
-| `scenarios/*.json` | 기존 4개 시나리오. 스키마·비용 기록 호환용 legacy 자료 |
+| `dialogue-scenarios/T01–T23*.json` | 기본 평가 모음. 대화 계약 수용 사례 23개 |
+| `anti-tell-scenarios/*.json` | 신규 제작·리디자인의 화면 교정 파일럿 2개 |
+| `scenarios/*.json` | 스키마·비용 기록 호환용 기존 시나리오 4개 |
 | `run_eval.py` | 질문 상태별 응답, 종료 이유, 사용량, 해시·이벤트 기록 |
+| `process_transport.py` | 평가 러너와 브라우저 테스트가 공유하는 하위 프로세스 실행·종료 |
 | `score.py`, `rubric.md` | 절차·대화·실물 점수를 분리해서 집계 |
 | `../tests/test_eval_dialogue.py` | 모델 호출 없는 결정론적 회귀 검사 |
 
@@ -14,9 +16,13 @@
 
 ```powershell
 python -m unittest discover -s tests -p test_eval_dialogue.py -v
-python evals/run_eval.py --scenario-dir evals/dialogue-scenarios --dry-run
-python evals/run_eval.py --scenario-dir evals/dialogue-scenarios --scenario T11 --mode core --dry-run
+python evals/run_eval.py --dry-run
+python evals/run_eval.py --scenario T11 --mode core --dry-run
+python evals/run_eval.py --scenario-dir evals/scenarios --dry-run
+python evals/run_eval.py --scenario-dir evals/anti-tell-scenarios --dry-run
 ```
+
+기본 실행은 현재 대화 평가 모음이다. 과거 비용 기록과 대조할 때는 `evals/scenarios`를 지정하고, 화면 교정 비교는 `evals/anti-tell-scenarios`를 지정한다. 시나리오에는 등록 당시 수용 검증 상태가 기록되어 있으며 실제 모델 실행의 근거는 실행 결과와 별도로 연결한다.
 
 실제 실행은 위 명령의 `--dry-run`을 제거하고 필요하면 `--codex-home <격리 홈>`을 추가한다. 실제 모델 호출은 유료이며, 호출 수·모델·브리프·브랜드·데이터·환경·예산·반복 표본을 기록해 비교한다. dry-run은 조건부 checkpoint와 최초 명령만 보여주며 모델을 실행하거나 결과를 만들지 않는다. `review_cases`는 사람이 확인할 하위 변형이며 러너가 자동 확장하는 실행 목록이 아니다. T04의 빈 응답·취소·기본 옵션, T09의 중단·진행 위임, T20의 명세·MP4 변형은 각각 별도 실행으로 확인해야 한다.
 
@@ -111,6 +117,21 @@ state는 `waiting/completed/stopped/unverified`, pending status는 `unresolved/p
 `python evals/score.py evals/results/<timestamp>`는 **completed 실행만** 성공 비용 평균에 넣고 나머지는 이유와 함께 별도 표시한다. 비용 평균 자격과 채점 여부는 별개다. `waiting`·`stopped`·실패 실행의 절차·대화·실물 점수도 차원별 표본 수로 집계하며, 제외 행에도 저장된 점수를 표시한다. 대기 동작이 정답인 T03 같은 사례는 완료 과업의 성공 비용 평균에 섞지 않으면서 준수 점수를 남길 수 있다. 성공 비용 표본 중 사용량이 불완전한 수는 표에 별도 표시한다. 절차 6개 점수와 대화·실물 점수는 [rubric.md](rubric.md)에 따라 분리한다. 과업 실패나 조기 실행 위반을 미감 평균으로 덮지 않는다.
 
 2026-10-15의 legacy 시범 기록은 03/core 3턴, 도구 19회, 입력 1,159,958(캐시 1,076,608), 출력 7,718 tokens였다. 고정 답변 주입이 있는 과거 실행이므로 현재 계약의 성공 근거로 사용하지 않는다. 이 러너의 자동 회귀 검사와 23개 fixture 등록은 실제 모델 개선·비전문 사용자 질문 이해도·두 호스트 동작의 검증을 대신하지 않는다.
+
+## AI 티 점검·수정 비교
+
+`AT01`은 신규 예약 랜딩의 제품 고유성과 시간 선택을, `AT02`는 한국어 대시보드의 지연 정보 우선순위와 과업 보존을 평가한다. 기존 `T11`·`T17`을 함께 사용해 읽기 전용 점검과 오류 문구만 바꾸는 작업의 범위를 확인한다.
+
+```powershell
+python evals/run_eval.py --scenario-dir evals/anti-tell-scenarios --mode core --dry-run
+python evals/run_eval.py --scenario-dir evals/dialogue-scenarios --scenario T11 --scenario T17 --mode core --dry-run
+```
+
+1. 기준판과 적용판을 각각 격리된 `CODEX_HOME`에 설치하고 모델·CLI 버전·브라우저·글꼴·예산을 맞춘다. 같은 러너·브리프·fixture로 버전별로 실행한다. 실제 비교에는 `--dry-run`을 빼고 `--codex-home`과 `--results-dir`을 버전별로 지정한다. 반복 비교는 조건별 3회부터 시작한다.
+2. 같은 환경에서 결과를 열고 버전을 가린 검토자가 각 쌍의 과업 성공, 정보 위계, 제품 고유성, 문구 명확성을 승·동률·패로 기록한다. 대시보드는 1440px에서 초기 5건, 상태를 지연으로 변경한 2건, 박지우를 추가한 1건(CERT-1042), 김준호를 선택한 빈 상태, 두 조건을 모두 해제한 5건을 기준으로 대조한다.
+3. 승인된 브랜드, 상태 신호, 필터, 수치 정밀도, 접근성·수정 범위에 회귀가 있는 실행은 통과로 집계하지 않는다. 위치·상태와 증거를 남기고 실제 문제를 놓친 사례와 의도된 표현을 결함으로 본 사례를 기록한다. 점수와 실행량은 기존 [채점표](rubric.md)를 사용한다.
+
+이 절은 파일럿 방법이다. 현재 시나리오의 등록·실행 준비와 실제 모델을 사용한 비교 결과를 구별하여 보고한다.
 
 ## 선택적 첫 결과·재작업 시간 보고
 

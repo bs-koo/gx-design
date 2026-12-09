@@ -1,5 +1,7 @@
 # design-team 스킬 설계안 — 조사 결과 종합
 
+> 초기 설계 이력입니다. 당시 단일 `design-team` 스킬의 설계 배경을 보존합니다. 현재 플러그인의 설치와 사용법은 [gx-design 빠른 시작](README.md#빠른-시작)을 참고하세요.
+
 > **작성일**: 2026-07-23
 > **목표**: BX·그래픽·UX/UI·영상 디자인 멀티에이전트 팀을 구동하는 **단일 오케스트레이터 스킬** `design-team` 설계.
 > **조사 출처**: ① Claude Code 공식 문서(code.claude.com, 2026-07 기준) ② github.com/anthropics/skills ③ github.com/mattpocock/skills

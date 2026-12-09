@@ -120,6 +120,18 @@ class LoadingAndScopeContractTests(unittest.TestCase):
         self.assertIn("ANTI-TELL-CHECKLIST.md", design)
         self.assertIn("ANTI-TELL-CHECKLIST.md", redesign)
 
+    def test_both_entry_points_link_to_shared_screen_correction(self) -> None:
+        section = "5-화면-교정-절차"
+        checklist = read_doc("skills/gx-design/ANTI-TELL-CHECKLIST.md")
+        self.assertIn("## 5. 화면 교정 절차", checklist.splitlines())
+        for skill, relative_link in (
+            ("gx-design", "ANTI-TELL-CHECKLIST.md"),
+            ("gx-redesign", "../gx-design/ANTI-TELL-CHECKLIST.md"),
+        ):
+            with self.subTest(skill=skill):
+                entry_point = read_doc(f"skills/{skill}/SKILL.md")
+                self.assertIn(f"]({relative_link}#{section})", entry_point)
+
     def test_no_new_diagnostic_catalog_exists(self) -> None:
         self.assertFalse(
             (ROOT / "skills/gx-design/DESIGN-DIAGNOSTIC-CATALOG.md").exists()

@@ -105,6 +105,8 @@ $gx-redesign 커머스 앱 홈·상세 화면 리뉴얼
 /gx-design:gx-redesign 대시보드의 상태 카드 간격과 제목 위계만 정리해줘. 기존 색상·폰트·데이터·기능은 유지하고, 다른 영역은 현재 구성대로 둬.
 ```
 
+기존 화면은 “대시보드 AI 티만 줄여줘”처럼 요청할 수 있습니다. [공통 화면 교정 절차](skills/gx-design/ANTI-TELL-CHECKLIST.md#5-화면-교정-절차)는 신규 제작에서 핵심 정보와 행동을 정하는 데 쓰고, 기존 개선에서 문제의 위치와 수정 전후를 확인하는 데 씁니다.
+
 **점검 전용 — 모바일 여정과 모션**
 
 ```text
@@ -211,61 +213,7 @@ claude mcp add playwright npx @playwright/mcp@latest
 
 ## 유지보수와 참고 문서
 
-관리자: 구본승. 설치본 캐시, 호스트별 호환성, 검증·재설치 절차는 [두 호스트 유지보수 안내](docs/codex-skill-maintenance.md)에 정리되어 있습니다.
-
-<details>
-<summary>설치 확인·로컬 개발·업데이트·릴리스</summary>
-
-### 설치 확인
-
-Claude Code에서는 재시작 후 다음을 요청해 등록 상태를 확인합니다.
-
-```text
-현재 등록된 디자인 서브에이전트(design-researcher, design-strategist, creative-producer)와
-스킬(gx-design, gx-redesign, design-research, design-strategy, creative-production, creative-review)을
-역할·모델·도구·사전 로드 스킬 표로 확인해줘. 로드되지 않은 항목이 있으면 원인을 분석해줘.
-```
-
-Codex에서는 `codex plugin list`로 설치를 확인하고 새 대화의 스킬 목록에서 위 여섯 스킬을 확인합니다. `$gx-design` 또는 `$gx-redesign` 요청으로 브리프 질문·선택과 위임이 불가능할 때의 수행 절차를 확인합니다.
-
-### 로컬 개발 설치
-
-Claude Code에서는 `<repo-path>`를 현재 체크아웃의 절대 경로로 바꿉니다.
-
-```text
-/plugin marketplace add <repo-path>
-/plugin install gx-design@gx-design
-```
-
-Codex에서는 저장소 루트에서 실행합니다.
-
-```powershell
-$repo = (Get-Location).Path
-codex plugin marketplace add $repo
-codex plugin add gx-design@gx-design
-codex plugin list
-```
-
-### 수정 반영
-
-Claude Code:
-
-1. `.claude-plugin/plugin.json`의 `version`을 올립니다.
-2. `claude plugin marketplace update gx-design`
-3. `claude plugin update gx-design@gx-design`
-4. Claude Code를 재시작합니다.
-
-Codex는 `.codex-plugin/plugin.json`의 기본 버전을 Claude 매니페스트와 맞춥니다. 같은 기본 버전에서 로컬 캐시를 갱신할 때는 유지보수 안내의 `+codex.<cachebuster>` 절차를 사용합니다. 테스트와 플러그인 검증기를 실행한 뒤 재설치합니다.
-
-### 릴리스
-
-main 직접 커밋은 훅이 차단하므로 변경은 작업 브랜치에서 커밋 후 main에 병합합니다.
-
-1. `claude plugin tag .` — `gx-design--v{version}` 태그 생성과 매니페스트 정합성 검증
-2. `git push origin main --tags`
-3. `gh release create gx-design--v{version}`
-
-</details>
+관리자는 구본승입니다. 설치 확인, 로컬 개발 설치, 변경 반영, 검증과 릴리스는 [Claude Code·Codex 유지보수 안내](docs/codex-skill-maintenance.md)를 참고하세요.
 
 <details>
 <summary>내부 구성과 실행 설정</summary>
@@ -287,8 +235,8 @@ main 직접 커밋은 훅이 차단하므로 변경은 작업 브랜치에서 �
 Codex는 Claude 전용 에이전트 파일의 모델·스킬 자동 주입을 전제하지 않습니다.
 
 - **진행 깊이:** 기본은 핵심 모드이며 명시한 모드를 존중합니다. 필요한 근거·범위·위험이 확인되면 해당 단계만 전체 수준으로 확장합니다. 필수 결정 확인과 품질 기준은 공통입니다.
-- **방향 비교:** 방향이 열린 핵심 모드에서는 추천 스케치 1안과 필요할 때 비교 1안을 제시합니다. 전체 모드나 명시적인 3안 요청에서는 서로 다른 3안을 비교합니다. 확정한 방향은 다시 선택하지 않습니다.
-- **수정 예산:** 제작 중 다듬기와 검토 후 수정을 합쳐 기본 총 3회입니다. 관찰·판정은 최소 한 번 수행하고 문제가 발견되면 수정합니다. 예산을 소진해도 미달 결과를 통과시키지 않습니다.
+- **방향 비교:** 사용자 요청과 이미 확정한 결정을 기준으로 [전략 후보 규칙](skills/gx-design/DESIGN-IT-TWICE.md)을 적용합니다.
+- **수정 예산:** 제작 중 다듬기와 검토 후 수정은 [공통 실행 예산](skills/gx-design/RUN-BUDGET.md#단일-수정-예산)을 따릅니다.
 - **실행량 기록:** 위임·외부 열람·렌더·호스트가 제공한 토큰을 상세 기록에 남깁니다. 사용자 보고는 주요 결정·변경·남은 문제를 우선합니다. 기준은 [RUN-BUDGET.md](skills/gx-design/RUN-BUDGET.md)를 따릅니다.
 
 세부 참조는 현재 매체와 단계에 필요할 때 읽습니다. 단순 점검·부분 수정에는 관련 자산과 규칙부터 적용하며, 유효한 기존 근거와 결정을 재사용합니다. 실제 소요시간은 작업 규모와 실행 환경에 따라 달라집니다.

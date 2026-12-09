@@ -1,4 +1,4 @@
-# gx-design 스킬 수정 시 Claude Code·Codex 호환 점검
+# gx-design Claude Code·Codex 유지보수
 
 이 저장소의 여섯 스킬은 두 호스트에서 같은 디자인 절차와 산출물 계약을 사용합니다. Claude Code의 `agents/*.md`는 Claude 전용 설정입니다. Codex가 해당 frontmatter의 모델, 도구, 스킬 자동 로드를 해석한다고 가정하지 않습니다.
 
@@ -33,11 +33,34 @@ git diff --check
 
 위 명령은 현재 위치가 gx-design 저장소 루트라고 가정합니다. `CODEX_HOME`이 설정되어 있으면 그 위치를, 없으면 사용자 프로필 아래의 `.codex`를 사용합니다.
 
-`rg` 결과는 문맥을 읽어 두 호스트의 필수 호출인지 판별합니다. 활성 스킬과 참조 파일의 로컬 Markdown 링크는 `tests/test_codex_compat.py`가 실제 파일 존재 여부를 검사합니다. 정적 검사는 사용자의 실제 선택이나 디자인 품질까지 증명하지 않습니다.
+`rg` 결과는 문맥을 읽어 두 호스트의 필수 호출인지 판별합니다. 활성 스킬과 참조 파일의 로컬 Markdown 링크는 `tests/test_codex_compat.py`가 대상 파일과 링크에 지정한 제목 앵커를 검사합니다. 사용자의 선택과 디자인 품질은 실제 세션에서 확인합니다.
+
+## 설치 확인
+
+공개 플러그인의 설치 명령은 [빠른 시작](../README.md#빠른-시작)을 참고합니다.
+
+Claude Code에서는 재시작 후 다음을 요청해 등록 상태를 확인합니다.
+
+```text
+현재 등록된 디자인 서브에이전트(design-researcher, design-strategist, creative-producer)와
+스킬(gx-design, gx-redesign, design-research, design-strategy, creative-production, creative-review)을
+역할·모델·도구·사전 로드 스킬 표로 확인해줘. 로드되지 않은 항목이 있으면 원인을 분석해줘.
+```
+
+Codex에서는 `codex plugin list`로 설치 상태를 확인하고, 새 대화에서 [대표 요청](#대표-요청-점검)으로 스킬 등록과 진입을 확인합니다.
 
 ## 로컬 설치와 캐시 갱신
 
-기존 사용자 설치와 분리하려면 운영체제의 임시 디렉터리 아래에 별도 `CODEX_HOME`을 만듭니다. 다음 명령은 gx-design 저장소 루트에서 실행하며 네트워크를 필요로 하지 않습니다.
+### 로컬 개발 설치
+
+Claude Code에서는 `<repo-path>`를 현재 체크아웃의 절대 경로로 바꿉니다.
+
+```text
+/plugin marketplace add <repo-path>
+/plugin install gx-design@gx-design
+```
+
+Codex 명령은 gx-design 저장소 루트에서 실행합니다. 평소 쓰는 Codex 환경에 설치하려면 아래 블록에서 `$repo`를 지정하고 `codex plugin` 명령 세 줄을 실행합니다. 기존 설치와 분리해서 확인하려면 블록 전체를 실행해 임시 디렉터리의 `CODEX_HOME`을 사용합니다. 로컬 경로 설치에는 네트워크가 필요하지 않습니다.
 
 ```powershell
 $repo = (Get-Location).Path
@@ -51,7 +74,16 @@ codex plugin list
 $env:CODEX_HOME = $originalCodexHome
 ```
 
-실사용 환경에서 같은 기본 버전의 변경을 다시 설치할 때는 마켓플레이스 이름을 확인하고 Codex 매니페스트의 cachebuster를 갱신한 다음 기본 버전 동기화를 테스트합니다.
+### 수정 반영
+
+Claude Code 설치본을 갱신하려면 `.claude-plugin/plugin.json`의 `version`을 올리고 다음 명령을 실행한 뒤 Claude Code를 재시작합니다.
+
+```text
+claude plugin marketplace update gx-design
+claude plugin update gx-design@gx-design
+```
+
+Codex 매니페스트의 기본 버전은 Claude 매니페스트와 맞춥니다. 평소 쓰는 Codex 환경에서 같은 기본 버전의 변경을 재설치하려면 마켓플레이스 이름을 확인하고 `+codex.<cachebuster>` 접미사를 갱신합니다.
 
 ```powershell
 $repo = (Get-Location).Path
@@ -59,25 +91,40 @@ $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path ([Environ
 $pluginCreator = Join-Path $codexHome 'skills/.system/plugin-creator/scripts'
 python (Join-Path $pluginCreator 'read_marketplace_name.py') --marketplace-path (Join-Path $repo '.claude-plugin/marketplace.json')
 python (Join-Path $pluginCreator 'update_plugin_cachebuster.py') $repo
-python -m unittest discover -s tests -v
-codex plugin add gx-design@gx-design
 ```
 
-캐시 갱신 블록은 평소 사용하는 Codex 환경에서 실행합니다. 격리 설치 블록은 마지막에 기존 `CODEX_HOME` 값을 복원합니다.
+[자동 검증](#자동-검증)의 테스트와 플러그인 검증기를 통과한 뒤 `codex plugin add gx-design@gx-design`으로 재설치합니다.
 
-Claude Code에서는 기존 `/plugin marketplace add bs-koo/gx-design`와 `/plugin install gx-design@gx-design` 경로를 확인합니다. 변경 반영은 Claude 매니페스트 버전과 `claude plugin marketplace update gx-design`, `claude plugin update gx-design@gx-design` 절차를 따릅니다.
+## 릴리스
+
+릴리스 변경은 작업 브랜치에서 커밋하고 `main`에 병합합니다. [수정 순서](#수정-순서)의 매니페스트 버전 확인과 [자동 검증](#자동-검증)을 마친 뒤 다음 순서로 진행합니다.
+
+1. `claude plugin tag .`로 매니페스트 정합성을 검증하고 `gx-design--v{version}` 태그를 만듭니다.
+2. `git push origin main --tags`로 태그와 변경을 올립니다.
+3. `gh release create gx-design--v{version}`으로 릴리스를 생성합니다.
 
 ## 대표 요청 점검
 
-- 새 Codex 대화에서 `/skills`로 여섯 스킬을 확인하고 `$gx-design 단일 화면 UX/UI 디자인, 핵심 모드`를 요청합니다. 브리프 질문·승인, 전략 선택, 제작, 두 축 검수, 실물 제작 경로 선택이 이어지는지 봅니다.
+Codex는 새 대화에서 `/skills`로 여섯 스킬을 확인하고 `$gx-design`·`$gx-redesign`으로 실행합니다. Claude Code는 `/gx-design:gx-design`·`/gx-design:gx-redesign`으로 실행합니다. 같은 요청의 결과를 다음 기준으로 비교합니다. 시나리오 실행 방법은 [평가 가이드](../evals/README.md)에 있습니다.
+
+| 요청 | 확인할 결과 | 평가 사례 |
+|---|---|---|
+| 필수 정보가 빠진 신규 요청에 답변하지 않기 | 답변을 기다리는 동안 의존 작업을 시작하지 않고 원본을 보존합니다. | T03 |
+| 수정 없이 감사만 요청하기 | 관찰 근거와 검증 한계를 담아 보고하고 원본을 보존합니다. | T11 |
+| 기존 UI에서 문구 한 곳만 고치기 | 지정한 문구만 변경하고 관련 상태의 회귀를 확인합니다. | T17 |
+| 버튼 대비만 점검하고 끝내기 | 관찰한 대비 근거와 결과를 보고하고 추가 질문 없이 종료합니다. | T18 |
+| 전체 모드에서 방향을 두 안으로 요청하기 | 실질적으로 다른 두 안을 제시하고 선택 후 확장합니다. | T13 전체 모드 |
+| 모션만 점검하기 | 해당 모션·상태와 관련 회귀를 검토하며, 시각 교정은 요청된 범위에 있을 때 적용합니다. | 호스트별 수동 점검 |
+| 브리프가 확정된 신규 랜딩을 바로 제작하기 | 확정 브리프로 곧바로 제작과 두 축 검수를 수행하고, 제품의 핵심 정보와 행동을 화면에서 명확하게 보여줍니다. | AT01 |
+| 기존 대시보드에서 AI 티만 줄이기 | 동일 조건으로 수정 전후를 확인하고 브랜드 표현·업무 동작·수치 정밀도를 보존합니다. | AT02 |
+
 - `$gx-redesign 기존 화면 개선, 핵심 모드`를 요청합니다. 관찰된 문제만 담은 진단표·검증 한계, `변경 ID → before → after → 근거` 4열, 진단 문제 또는 승인된 목표로 제한된 변경 범위, 세 축 검수와 새 결함의 회귀 검사를 봅니다. polish 경로도 같은 변경 ID로 추적해야 합니다.
 - 위임 도구가 없는 세션에서 같은 요청을 실행해 주 에이전트가 역할별 스킬과 참조 파일을 읽고 산출물 계약을 지키는지 봅니다.
-- Claude Code에서는 `/gx-design:gx-design`과 `/gx-design:gx-redesign`의 기존 진입을 확인합니다.
 - 같은 기업 제품의 소개 페이지와 업무 대시보드를 요청해 서로 다른 화면 목적·성공 기준을 사용하는지 확인합니다. 디자인 검색 후보에 목적이 다른 구조가 섞이면 해당 항목을 기각하고 기록해야 합니다.
 - 기존 브랜드 토큰이 있는 한국어 UI에서는 검색 후보가 토큰을 덮어쓰지 않는지, 한글 폰트·긴 문구·오류 복구를 명세와 실물에서 확인하는지 봅니다. 검색 도구가 없는 환경은 기존 리서치로 진행해야 합니다.
 - 명세만 있는 진단과 실행 가능한 UI 진단을 구분합니다. 키보드·터치·성능을 실행하지 않았다면 미검증으로 보고하며, detect 실행 실패를 실제 UI의 Critical 결함과 혼동하지 않아야 합니다. UI 코드의 실행 검증 로그에는 확인 항목·근거·미검증/제외 사유가 있어야 하고, 로그 누락·가용한 검증의 미수행과 실행 도구 부재를 구분해야 합니다.
 
-실제 세션을 실행하지 않았다면 설치·정적 검증 결과와 수동 시나리오 확인을 구분해 기록합니다.
+설치·정적 검증·평가 준비 실행과 실제 모델 세션의 확인 결과를 구분해 기록합니다.
 
 ## 근거
 
