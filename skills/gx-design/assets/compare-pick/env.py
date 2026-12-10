@@ -128,8 +128,14 @@ def launcher_paths():
 
 
 def identity(path):
-    # Not realpath: a virtual environment may link to its base Python yet hold other packages.
-    return os.path.normcase(os.path.abspath(str(path)))
+    executable = Path(os.path.abspath(str(path)))
+    environment = None
+    # Python checks for pyvenv.cfg before following the executable symlink.
+    for folder in (executable.parent, executable.parent.parent):
+        if (folder / "pyvenv.cfg").is_file():
+            environment = os.path.normcase(str(folder.resolve()))
+            break
+    return os.path.normcase(str(executable.resolve())), environment
 
 
 def other_interpreters(project):
@@ -146,12 +152,13 @@ def other_interpreters(project):
     for path in paths:
         if not path:
             continue
-        key = identity(path)
         try:
-            usable = key not in seen and Path(path).is_file()
-        except OSError:  # a Windows app execution alias that cannot be inspected
-            usable = False
-        if usable:
+            if not Path(path).is_file():
+                continue
+            key = identity(path)
+        except (OSError, RuntimeError):  # unusable execution aliases or symlink loops
+            continue
+        if key not in seen:
             seen.add(key)
             found.append(str(path))
     return found

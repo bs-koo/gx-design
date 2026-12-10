@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,8 +150,35 @@ class DiscoveryTests(unittest.TestCase):
     def test_current_interpreter_is_not_offered_again(self):
         with tempfile.TemporaryDirectory() as temp_name:
             found = self.probe.other_interpreters(Path(temp_name))
-        current = Path(sys.executable).resolve()
-        self.assertNotIn(current, [Path(path).resolve() for path in found])
+        current = self.probe.identity(sys.executable)
+        self.assertNotIn(current, [self.probe.identity(path) for path in found])
+
+    def test_base_alias_is_skipped_but_virtual_environments_sharing_it_are_kept(self):
+        with tempfile.TemporaryDirectory() as temp_name:
+            project = Path(temp_name)
+            base = project / "bin/python3.10"
+            alias = project / "bin/python3"
+            first = project / ".venv/bin/python"
+            second = project / "venv/bin/python"
+            for executable in (base, alias, first, second):
+                executable.parent.mkdir(parents=True, exist_ok=True)
+                executable.touch()
+            for executable in (first, second):
+                (executable.parent.parent / "pyvenv.cfg").touch()
+
+            real_resolve = Path.resolve
+
+            def resolve(path, *args, **kwargs):
+                if path in (alias, first, second):
+                    return real_resolve(base, *args, **kwargs)
+                return real_resolve(path, *args, **kwargs)
+
+            with patch.object(Path, "resolve", resolve), \
+                 patch.object(self.probe.sys, "executable", str(base)), \
+                 patch.object(self.probe, "launcher_paths", return_value=[]), \
+                 patch.object(self.probe.shutil, "which", return_value=str(alias)), \
+                 patch.dict(os.environ, {"VIRTUAL_ENV": ""}):
+                self.assertEqual(self.probe.other_interpreters(project), [str(first), str(second)])
 
     def test_file_that_is_not_python_is_reported_as_unusable(self):
         with tempfile.TemporaryDirectory() as temp_name:
