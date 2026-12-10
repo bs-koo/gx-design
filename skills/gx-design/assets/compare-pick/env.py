@@ -1,4 +1,4 @@
-"""Find a local Python that can build, check and serve a compare-pick page."""
+"""Find a local Python that can capture, build, check and serve a compare-pick page."""
 
 import argparse
 import importlib.util
@@ -14,7 +14,7 @@ from pathlib import Path
 
 # This file must keep running on older Pythons so that it can report them as too old.
 MINIMUM_PYTHON = (3, 9)
-ROUTES = ("build", "check", "serve")
+ROUTES = ("build", "capture", "check", "serve")
 BROWSER_CHANNELS = (None, "chrome", "msedge")
 REPORT_KEYS = ("python", "version", "python_ok", "pillow", "webp", "yaml", "playwright", "browser", "loopback")
 
@@ -86,6 +86,7 @@ def routes(report):
     ready = report["python_ok"]
     return {
         "build": bool(ready and report["pillow"] and report["webp"]),
+        "capture": bool(ready and report["browser"]),
         "check": bool(ready and report["browser"] and report["loopback"]),
         "serve": bool(ready and report["loopback"]),
     }
@@ -177,7 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-search", action="store_true", help="describe only the Python running this check")
     parser.add_argument("--skip-browser", action="store_true",
-                        help="do not launch a browser; the check route is then reported as unavailable")
+                        help="do not launch a browser; capture and check are then reported as unavailable")
     args = parser.parse_args()
     browser = not args.skip_browser
     reports = [probe(browser)]

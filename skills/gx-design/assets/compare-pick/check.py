@@ -74,6 +74,15 @@ def assert_no_overflow(page):
         raise AssertionError(f"Page has horizontal overflow: {dimensions}")
 
 
+def check_skip_link(page):
+    """The first Tab offers a way past the toolbar and the item list, straight to the comparisons."""
+    page.keyboard.press("Tab")
+    expect(page.locator("#skip")).to_be_focused()
+    expect(page.locator("#skip")).to_be_in_viewport()
+    page.keyboard.press("Enter")
+    expect(page.locator("#list")).to_be_focused()
+
+
 def assert_pick_count(page, total, selected):
     text = page.locator("#count").inner_text()
     shown = sorted(int(value) for value in re.findall(r"\d+", text))
@@ -137,10 +146,15 @@ def check_choices(page, context, url, items, check_clipboard):
         expect(column).to_have_class(re.compile(r"\bdimmed\b"))
     if page.locator("#nav").is_visible():
         expect(page.locator(f'#nav a[href="#item-{item["id"]}"] strong')).to_have_text(option["label"])
+    left = section.locator(".left")
+    expect(left).to_be_hidden()
     memo.focus()
     page.keyboard.insert_text("가" * 205)
     expect(memo).to_have_value("가" * 200)
+    expect(left).to_be_visible()
+    expect(left).to_have_attribute("data-left", "0")
     memo.fill(MEMO)
+    expect(left).to_be_hidden()
     page.reload(wait_until="domcontentloaded")
     expect(pick).to_have_attribute("aria-pressed", "true")
     expect(memo).to_have_value(MEMO)
@@ -313,6 +327,7 @@ def check_width(browser, url, width, height, full_images, screenshot_dir):
         data = get_data(page, url)
         expect(page.locator("#submit")).to_be_hidden()
         assert_layout(page, data["items"], width)
+        check_skip_link(page)
         thumbnails = verify_thumbnails(page)
         if screenshot_dir:
             page.screenshot(path=screenshot_dir / f"compare-{width}.png", full_page=True)

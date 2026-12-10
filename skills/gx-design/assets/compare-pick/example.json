@@ -13,13 +13,13 @@
           "id": "before",
           "label": "이전",
           "description": "검색 칸과 검색 버튼 사이에 공간을 둡니다.",
-          "images": [{"id": "main", "caption": "검색 줄", "file": "before.png", "crop": [24, 36, 520, 170]}]
+          "images": [{"id": "main", "caption": "검색 줄", "file": "before.png", "crop": [24, 36, 520, 110]}]
         },
         {
           "id": "after",
           "label": "이후",
           "description": "검색 칸을 검색 버튼 앞까지 넓힙니다.",
-          "images": [{"id": "main", "caption": "검색 줄", "file": "after.png", "crop": [24, 36, 520, 170]}]
+          "images": [{"id": "main", "caption": "검색 줄", "file": "after.png", "crop": [24, 36, 520, 110]}]
         }
       ]
     },

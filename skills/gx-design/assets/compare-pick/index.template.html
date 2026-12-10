@@ -62,6 +62,19 @@ button.primary:hover, .pick[aria-pressed="true"]:hover, #vpick[aria-pressed="tru
   box-shadow: inset 0 0 0 999px rgb(255 255 255 / .1);
 }
 button.primary { font-weight: 650; }
+#skip {
+  position: absolute;
+  top: -60px;
+  inset-inline-start: 8px;
+  z-index: 3;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--selected);
+  color: var(--selected-text);
+}
+#skip:focus { top: 8px; }
+/* The list only receives focus from the skip link; a ring around every item would say nothing. */
+#list:focus { outline: none; }
 .wrap { max-width: 1680px; margin-inline: auto; padding-inline: clamp(16px, 2.5vw, 40px); }
 .toolbar { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); background: var(--canvas); }
 .toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 60px; padding-block: 8px; }
@@ -120,6 +133,8 @@ figcaption { margin-block-start: 4px; color: var(--muted); font-size: .875rem; }
 .memo label { flex-shrink: 0; font-weight: 600; }
 .memo input { width: min(100%, 40rem); min-width: 0; min-height: 44px; padding: 6px 10px; }
 .memo input::placeholder { color: var(--muted); opacity: 1; }
+.left { flex-shrink: 0; color: var(--muted); font-size: .875rem; }
+.left[data-left="0"] { color: var(--text); font-weight: 600; }
 #copy-fallback { max-width: 62ch; margin-block-start: 16px; }
 #copy-text { display: block; width: 100%; min-height: 8em; margin-block-start: 4px; padding: 8px; }
 dialog {
@@ -209,11 +224,13 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .memo { display: grid; gap: 4px; }
+  .left { justify-self: end; }
   #vtitle { flex-basis: 100%; }
 }
 </style>
 </head>
 <body>
+<a id="skip" href="#list" data-copy="skip"></a>
 <div class="toolbar">
   <div class="wrap toolbar-inner">
     <strong id="count"></strong>
@@ -236,7 +253,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   </div>
   <div class="comparison">
     <nav id="nav" data-copy-label="itemList"></nav>
-    <div id="list"></div>
+    <div id="list" tabindex="-1"></div>
   </div>
 </main>
 <dialog id="view" aria-labelledby="vtitle">
@@ -266,6 +283,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   // An action keeps one name everywhere: the [선택 보내기] button sends, and the status says 보냈습니다.
   const ui = {
     language: 'ko',
+    skip: '비교 항목으로 건너뛰기',
     intro: '항목마다 마음에 드는 안을 고르세요. 더 고칠 점은 메모에 적어 주세요. 그림을 누르면 크게 보면서 안을 바꿔 볼 수 있습니다.',
     copy: '선택 결과 복사',
     submit: '선택 보내기',
@@ -285,6 +303,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     imageMissing: '화면 없음',
     memo: '메모',
     memoHint: '더 고칠 점이 있으면 적어 주세요',
+    memoLeft: (count) => count + '자 남음',
     count: (total, selected) => total + '개 중 ' + selected + '개 선택',
     where: (screen) => '적용 화면: ' + screen,
     zoomLabel: (name) => name + ' 그림 크게 보기',
@@ -329,6 +348,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     claudeSlow: true, claudeUnavailable: true, claudeReadError: true, claudeWriteError: true,
     claudeConnecting: false, claudeIdle: false, claudeSaving: false, claudeSaved: false,
   };
+  const memoLimit = 200;
   const memoPause = 500;
   const connectLimit = 10000;
 
@@ -372,7 +392,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   function validChoice(item, choice) {
     return {
       pick: item.options.some((option) => option.id === choice?.pick) ? choice.pick : null,
-      memo: typeof choice?.memo === 'string' ? choice.memo.replace(/[\r\n]/g, ' ').slice(0, 200) : '',
+      memo: typeof choice?.memo === 'string' ? choice.memo.replace(/[\r\n]/g, ' ').slice(0, memoLimit) : '',
     };
   }
 
@@ -479,18 +499,21 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     const memo = element('input', {
       id: 'memo-' + item.id,
       type: 'text',
-      maxLength: 200,
+      maxLength: memoLimit,
       autocomplete: 'off',
       placeholder: ui.memoHint,
     });
     memo.dataset.memo = '';
+    // Shown only near the limit, so a long note is not cut off without a word.
+    const left = element('span', { className: 'left', id: 'left-' + index, hidden: true });
+    memo.setAttribute('aria-describedby', left.id);
     memo.addEventListener('input', () => updateChoice(item.id, { memo: memo.value }));
     memo.addEventListener('change', flushWrites);
     const memoRow = element('div', { className: 'memo' });
-    memoRow.append(element('label', { htmlFor: memo.id, textContent: ui.memo }), memo);
+    memoRow.append(element('label', { htmlFor: memo.id, textContent: ui.memo }), memo, left);
     section.append(heading, element('p', { className: 'where', textContent: ui.where(item.screen) }), columns, memoRow);
     $('list').append(section);
-    sectionViews.set(item.id, { optionViews, memo });
+    sectionViews.set(item.id, { optionViews, memo, left });
 
     const link = element('a', { href: '#' + section.id });
     const picked = element('strong');
@@ -501,7 +524,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
   function paint() {
     let count = 0;
-    for (const [id, { optionViews, memo }] of sectionViews) {
+    for (const [id, { optionViews, memo, left }] of sectionViews) {
       const choice = choices.get(id) || emptyChoice;
       let label = '';
       for (const { option, column, pick, pickState } of optionViews) {
@@ -514,6 +537,10 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
       }
       if (choice.pick) count++;
       if (memo.value !== choice.memo) memo.value = choice.memo;
+      const remaining = memoLimit - choice.memo.length;
+      left.hidden = remaining > 40;
+      left.dataset.left = remaining;
+      left.textContent = ui.memoLeft(remaining);
       const picked = navChoices.get(id);
       picked.textContent = label || ui.unpicked;
       picked.classList.toggle('none', !label);

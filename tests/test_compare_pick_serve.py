@@ -1,6 +1,7 @@
 """compare-pick local server: only the opened review may submit, and drafts survive a restart."""
 import http.client
 import importlib.util
+from datetime import datetime, timedelta, timezone
 import json
 import tempfile
 import threading
@@ -119,7 +120,25 @@ class ReviewServerTests(unittest.TestCase):
         body = {"roundId": "round-1", "choices": {"CH-01": {"pick": None, "memo": "간격을 넓혀 주세요"}}}
         with running(self.serve, self.directory) as url:
             self.assertEqual(submit(url, body), 200)
-        self.assertEqual(json.loads(self.choices.read_text(encoding="utf-8")), body)
+        saved = json.loads(self.choices.read_text(encoding="utf-8"))
+        self.assertEqual({key: saved[key] for key in ("roundId", "choices")}, body)
+
+    def test_saved_file_records_when_it_was_sent(self):
+        body = {"roundId": "round-1", "choices": {"CH-01": {"pick": "after", "memo": ""}}}
+        before = datetime.now(timezone.utc) - timedelta(seconds=2)
+        with running(self.serve, self.directory) as url:
+            submit(url, body)
+        sent = datetime.fromisoformat(json.loads(self.choices.read_text(encoding="utf-8"))["savedAt"])
+        self.assertIsNotNone(sent.tzinfo, "the time must say which zone it is in")
+        self.assertLessEqual(before, sent)
+        self.assertLessEqual(sent, datetime.now(timezone.utc) + timedelta(seconds=2))
+
+    def test_page_cannot_set_the_sent_time_itself(self):
+        body = {"roundId": "round-1", "savedAt": "2020-01-01T00:00:00+00:00",
+                "choices": {"CH-01": {"pick": "after", "memo": ""}}}
+        with running(self.serve, self.directory) as url:
+            self.assertEqual(submit(url, body), 400)
+        self.assertFalse(self.choices.exists())
 
     def test_saved_memo_stays_readable_korean(self):
         body = {"roundId": "round-1", "choices": {"CH-01": {"pick": "after", "memo": "간격을 넓혀 주세요"}}}

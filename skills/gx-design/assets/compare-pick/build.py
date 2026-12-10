@@ -189,30 +189,45 @@ def fit_image(image, width, height=None):
 
 def webp_uri(image, quality):
     output = io.BytesIO()
-    image.save(output, "WEBP", quality=quality, method=4)
+    # Method 2 encodes about three times faster than 4 for files a few percent larger.
+    image.save(output, "WEBP", quality=quality, method=2)
     return "data:image/webp;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 def encode_captures(data):
     full = {}
     full_keys = {}
+    decoded = {}
+    thumbnails = {}
+
+    def capture_pixels(path):
+        # Items on one screen share a capture. A few stay decoded; holding them all could fill memory.
+        if path not in decoded:
+            if len(decoded) >= 6:
+                decoded.pop(next(iter(decoded)))
+            with Image.open(path) as original:
+                decoded[path] = original.convert("RGB")
+        return decoded[path]
+
     for item in data["items"]:
         for option in item["options"]:
             images = []
             for capture in option["images"]:
                 key = f"{item['id']}/{option['id']}/{capture['id']}"
                 path = capture["file"]
-                with Image.open(path) as original:
-                    source = original.convert("RGB")
+                source = capture_pixels(path)
                 box = capture["crop"] and pixel_box(capture["crop"], capture["scale"], source.size, key)
-                crop = source.crop(box) if box else source
                 width = min(1500, round(800 * capture["scale"])) if (
                     item["layout"] == "columns" and capture["crop"] is None
                 ) else 1500
+                same_picture = (path, box, width)
+                if same_picture not in thumbnails:
+                    crop = source.crop(box) if box else source
+                    thumbnails[same_picture] = webp_uri(fit_image(crop, max(1, width)), 86)
                 image = {
                     "id": capture["id"],
                     "caption": capture["caption"],
-                    "thumbnail": webp_uri(fit_image(crop, max(1, width)), 86),
+                    "thumbnail": thumbnails[same_picture],
                 }
                 if box:
                     image["region"] = region_of(box, source.size)

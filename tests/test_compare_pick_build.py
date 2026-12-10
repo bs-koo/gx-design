@@ -139,6 +139,15 @@ class BuildTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "two or three"):
             self.run_build(self.manifest([single]))
 
+    def test_bundled_example_builds_from_its_own_captures(self):
+        output = self.root / "example-review"
+        self.build.build(TOOLS / "example.json", TOOLS / "example", output)
+        html = (output / "index.html").read_text(encoding="utf-8")
+        embedded = re.search(r'<script type="application/json" id="compare-pick-data">(.*?)</script>', html, re.S)
+        items = json.loads(embedded.group(1))["items"]
+        self.assertEqual([item["id"] for item in items], ["CH-01", "CH-02", "CH-03", "CH-04"])
+        self.assertLess((output / "index.html").stat().st_size, 2_000_000)
+
     def test_repeated_item_id_is_refused(self):
         with self.assertRaisesRegex(ValueError, "duplicate item"):
             self.run_build(self.manifest([self.item(), self.item()]))

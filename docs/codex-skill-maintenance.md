@@ -31,6 +31,8 @@ rg -n 'AskUserQuestion|multiSelect|preview|WebSearch|WebFetch|Read로|model: hai
 git diff --check
 ```
 
+비교 페이지의 화면 동작과 촬영 도구는 브라우저를 띄우므로 기본 실행에서는 건너뜁니다. Python Playwright, Pillow, Chromium 계열 브라우저가 있는 환경에서 `GX_BROWSER_TESTS`를 `1`로 설정하고 같은 명령을 실행하면 함께 검사합니다.
+
 위 명령은 현재 위치가 gx-design 저장소 루트라고 가정합니다. `CODEX_HOME`이 설정되어 있으면 그 위치를, 없으면 사용자 프로필 아래의 `.codex`를 사용합니다.
 
 `rg` 결과는 문맥을 읽어 두 호스트의 필수 호출인지 판별합니다. 활성 스킬과 참조 파일의 로컬 Markdown 링크는 `tests/test_codex_compat.py`가 대상 파일과 링크에 지정한 제목 앵커를 검사합니다. 사용자의 선택과 디자인 품질은 실제 세션에서 확인합니다.

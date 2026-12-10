@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import zlib
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -103,8 +104,10 @@ def create_server(directory, port=None):
                 self.send_error(HTTPStatus.BAD_REQUEST)
                 return
             try:
+                # The time is the server's, so a stale file can be told from the answer just sent.
+                saved = dict(data, savedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
                 with write_lock:
-                    save_submission(destination, data)
+                    save_submission(destination, saved)
             except OSError:
                 self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR)
                 return

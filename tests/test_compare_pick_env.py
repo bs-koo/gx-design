@@ -37,27 +37,33 @@ class RouteTests(unittest.TestCase):
         self.probe = load_probe()
 
     def test_complete_interpreter_supports_every_route(self):
-        self.assertEqual(self.probe.routes(READY), {"build": True, "check": True, "serve": True})
+        self.assertEqual(
+            self.probe.routes(READY), {"build": True, "capture": True, "check": True, "serve": True})
 
     def test_build_needs_pillow(self):
         report = dict(READY, pillow=None, webp=False)
-        self.assertEqual(self.probe.routes(report), {"build": False, "check": True, "serve": True})
+        self.assertEqual(
+            self.probe.routes(report), {"build": False, "capture": True, "check": True, "serve": True})
 
     def test_build_needs_webp_support_in_pillow(self):
         report = dict(READY, webp=False)
-        self.assertEqual(self.probe.routes(report), {"build": False, "check": True, "serve": True})
+        self.assertEqual(
+            self.probe.routes(report), {"build": False, "capture": True, "check": True, "serve": True})
 
-    def test_check_needs_a_browser_that_launches(self):
+    def test_capture_and_check_need_a_browser_that_launches(self):
         report = dict(READY, browser=None)
-        self.assertEqual(self.probe.routes(report), {"build": True, "check": False, "serve": True})
+        self.assertEqual(
+            self.probe.routes(report), {"build": True, "capture": False, "check": False, "serve": True})
 
-    def test_blocked_loopback_leaves_only_build(self):
+    def test_blocked_loopback_still_allows_build_and_capture(self):
         report = dict(READY, loopback=False)
-        self.assertEqual(self.probe.routes(report), {"build": True, "check": False, "serve": False})
+        self.assertEqual(
+            self.probe.routes(report), {"build": True, "capture": True, "check": False, "serve": False})
 
     def test_python_older_than_the_tools_support_has_no_route(self):
         report = dict(READY, version="3.8.10", python_ok=False)
-        self.assertEqual(self.probe.routes(report), {"build": False, "check": False, "serve": False})
+        self.assertEqual(
+            self.probe.routes(report), {"build": False, "capture": False, "check": False, "serve": False})
 
 
 class ChoiceTests(unittest.TestCase):
@@ -173,7 +179,7 @@ class CommandLineTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["use"], sys.executable)
         self.assertEqual(Path(report["tools"]), TOOLS)
-        self.assertEqual(set(report["routes"]), {"build", "check", "serve"})
+        self.assertEqual(set(report["routes"]), {"build", "capture", "check", "serve"})
         self.assertIs(report["routes"]["check"], False)
         self.assertEqual([entry["python"] for entry in report["interpreters"]], [sys.executable])
 
