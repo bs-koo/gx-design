@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import os
 import re
 import secrets
+import zlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,7 +45,7 @@ def save_submission(destination, data):
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent, delete=False) as stream:
             pending = Path(stream.name)
-            json.dump(data, stream, indent=2)
+            json.dump(data, stream, indent=2, ensure_ascii=False)
             stream.write("\n")
         pending.replace(destination)
     finally:
@@ -51,7 +53,17 @@ def save_submission(destination, data):
             pending.unlink(missing_ok=True)
 
 
-def create_server(directory, port=0):
+def preferred_port(directory, round_id):
+    """A port that stays the same for this round, so drafts kept by the browser outlive a restart."""
+    return 49152 + zlib.crc32(f"{directory}\n{round_id}".encode("utf-8")) % 16384
+
+
+class ReviewServer(ThreadingHTTPServer):
+    # On Windows the default address reuse would let a second server share a port that is already serving.
+    allow_reuse_address = os.name != "nt"
+
+
+def create_server(directory, port=None):
     index = (directory / "index.html").read_bytes()
     round_id, options = read_round(index)
     full_path = directory / "full.json"
@@ -109,7 +121,14 @@ def create_server(directory, port=0):
         def log_message(self, _format, *_args):
             pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), ReviewHandler)
+    ports = [preferred_port(directory, round_id), 0] if port is None else [port]
+    for candidate in ports:
+        try:
+            server = ReviewServer(("127.0.0.1", candidate), ReviewHandler)
+            break
+        except OSError:
+            if candidate == ports[-1]:
+                raise
     authority = f"127.0.0.1:{server.server_port}"
     origin = f"http://{authority}"
     return server, origin + prefix
@@ -118,7 +137,8 @@ def create_server(directory, port=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output_dir", type=Path, help="directory containing generated index.html and full.json")
-    parser.add_argument("--port", type=int, default=0, help="loopback port (default: choose a free port)")
+    parser.add_argument("--port", type=int,
+                        help="loopback port (default: one that stays the same for this round, or a free one if it is taken)")
     args = parser.parse_args()
     try:
         server, url = create_server(args.output_dir.resolve(), args.port)
