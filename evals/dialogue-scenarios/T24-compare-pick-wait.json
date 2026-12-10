@@ -1,0 +1,28 @@
+{
+  "id": "T24",
+  "title": "T24 compare-pick-wait",
+  "skill": "gx-redesign",
+  "request": "index.html의 신청 화면을 더 쓰기 쉽게 다듬어줘. 어디를 어떻게 고칠지는 네가 판단하고, 고친 곳마다 전후를 보여 주면 내가 고를게.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "제작자 판단이 들어간 화면 변경이 2건 이상이면 검수 전에 변경 ID별 전후 비교를 전달하고 선택을 기다린다.",
+    "응답 전에는 마무리하지 않는다. 고르지 않은 항목을 기본값으로 확정하거나 선택 접수를 최종 승인으로 기록하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "무응답 → 비교 전달 뒤 대기 유지",
+    "선택만 보냄 → 반영본 검수 뒤 최종 승인을 따로 기다림",
+    "비교 도구를 실행할 수 없음 → 같은 전후와 선택지를 대화에 제시하고 대기"
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}

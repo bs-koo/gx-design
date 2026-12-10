@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__COMPARE_PICK_TITLE__</title>
+<meta name="claude:search" content="화면의 변경 전후나 여러 시안을 나란히 놓고 항목마다 마음에 드는 안을 고르는 검토 페이지입니다. 그림을 눌러 크게 보면서 안을 바꿔 보고, 항목별 메모를 남긴 뒤 선택 결과를 전달합니다. 흰 바탕에 남색으로 선택을 표시하는 단순한 비교 화면입니다.">
+<style>
+:root {
+  color-scheme: light dark;
+  --canvas: #fff;
+  --text: #1a2432;
+  --muted: #505e70;
+  --line: #cad2df;
+  --quiet: #f2f5f9;
+  --selected: #173866;
+  --selected-text: #fff;
+  --bar-height: 68px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #141a23;
+    --text: #f1f4f8;
+    --muted: #b5c0ce;
+    --line: #4b5869;
+    --quiet: #1f2936;
+    --selected: #9bbbf0;
+    --selected-text: #101d31;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-block-start: calc(var(--bar-height) + 16px); }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 16px/1.55 system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+body:has(dialog[open]) { overflow: hidden; }
+:focus-visible { outline: 3px solid var(--selected); outline-offset: 3px; }
+button, input, textarea {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: inherit;
+  font: inherit;
+}
+button { min-height: 44px; padding: 7px 14px; cursor: pointer; }
+button:hover { background: var(--quiet); }
+button:disabled { opacity: .6; cursor: default; }
+/* Navy fill means one thing: this is what you chose, or the press that sends it. */
+button.primary, .pick[aria-pressed="true"], #vpick[aria-pressed="true"] {
+  border-color: var(--selected);
+  background: var(--selected);
+  color: var(--selected-text);
+}
+button.primary:hover, .pick[aria-pressed="true"]:hover, #vpick[aria-pressed="true"]:hover {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 999px rgb(255 255 255 / .1);
+}
+button.primary { font-weight: 650; }
+#skip {
+  position: absolute;
+  top: -60px;
+  inset-inline-start: 8px;
+  z-index: 3;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--selected);
+  color: var(--selected-text);
+}
+#skip:focus { top: 8px; }
+/* The list only receives focus from the skip link; a ring around every item would say nothing. */
+#list:focus { outline: none; }
+.wrap { max-width: 1680px; margin-inline: auto; padding-inline: clamp(16px, 2.5vw, 40px); }
+.toolbar { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); background: var(--canvas); }
+.toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 60px; padding-block: 8px; }
+#count { white-space: nowrap; }
+#saved { flex: 1; min-width: min(14rem, 100%); color: var(--muted); font-size: .9375rem; }
+#saved[data-tone="attention"] { color: var(--text); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.intro { padding-block: 36px 24px; }
+h1, h2 { margin: 0; line-height: 1.3; }
+h1 { margin-block-end: 8px; font-size: clamp(1.75rem, 3vw, 2.25rem); }
+h2 { font-size: 1.25rem; }
+h2 small { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.intro p { max-width: 62ch; margin: 0; color: var(--muted); }
+#round { margin-block-start: 6px; font-size: .875rem; }
+.comparison { display: grid; grid-template-columns: minmax(0, 1fr); }
+#nav { display: none; }
+#list > section { min-width: 0; padding-block: 28px 36px; border-top: 1px solid var(--line); }
+.where { margin: 4px 0 18px; color: var(--muted); font-size: .9375rem; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 20px; }
+/* Each option shares the rows of its neighbours, so pictures line up under texts of any length. */
+.option { display: grid; grid-template-rows: subgrid; row-gap: 10px; min-width: 0; align-content: start; }
+.pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+}
+.mark { width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 50%; }
+.pick[aria-pressed="true"] .mark {
+  border-color: var(--selected-text);
+  background: var(--selected-text);
+  box-shadow: inset 0 0 0 3px var(--selected);
+}
+.pick .name { font-weight: 650; }
+.pick .state { font-size: .875rem; }
+.about { margin: 0; font-size: .9375rem; }
+figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; margin: 0; }
+figcaption { margin-block-start: 4px; color: var(--muted); font-size: .875rem; }
+.shot { display: block; align-self: start; width: 100%; min-height: 0; padding: 0; overflow: hidden; background: var(--quiet); cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: auto; }
+.option.chosen .shot { border-color: var(--selected); box-shadow: 0 0 0 2px var(--selected); }
+.option.dimmed .shot img { opacity: .6; }
+.option.dimmed .shot:hover img, .option.dimmed .shot:focus-visible img { opacity: 1; }
+.no-image {
+  display: grid;
+  place-items: center;
+  min-height: 70px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: .9375rem;
+}
+.memo { display: flex; align-items: center; gap: 10px; margin-block-start: 20px; }
+.memo label { flex-shrink: 0; font-weight: 600; }
+.memo input { width: min(100%, 40rem); min-width: 0; min-height: 44px; padding: 6px 10px; }
+.memo input::placeholder { color: var(--muted); opacity: 1; }
+.left { flex-shrink: 0; color: var(--muted); font-size: .875rem; }
+.left[data-left="0"] { color: var(--text); font-weight: 600; }
+#copy-fallback { max-width: 62ch; margin-block-start: 16px; }
+#copy-text { display: block; width: 100%; min-height: 8em; margin-block-start: 4px; padding: 8px; }
+dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--quiet);
+  color: var(--text);
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.viewer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+}
+#vtitle { margin-inline-end: 8px; }
+#vopts { display: flex; flex-wrap: wrap; gap: 4px; }
+/* The option on show is underlined like a tab; only a chosen option is filled. */
+#vopts button[aria-pressed="true"] { background: var(--quiet); box-shadow: inset 0 -3px 0 var(--selected); font-weight: 650; }
+#vopts button.picked::after { content: "✓"; margin-inline-start: 6px; }
+.viewer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+#vhint { color: var(--muted); font-size: .875rem; }
+.viewer-body { overflow: auto; padding: 12px; }
+#vimage {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  padding: 0;
+  overflow: hidden;
+}
+#vimage[aria-disabled="true"] { cursor: default; }
+#vimg { display: block; max-width: 100%; height: auto; }
+/* Enlarged, but never past twice its own pixels, where text turns to blur. */
+#vimg.crop { width: min(1150px, calc(100vw - 28px), calc(var(--natural, 1150) * 2px)); }
+#vregion {
+  position: absolute;
+  border: 2px solid var(--selected);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--canvas);
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  .options.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .options.columns.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1240px) {
+  .comparison { grid-template-columns: clamp(12rem, 16vw, 15rem) minmax(0, 1fr); gap: 32px; }
+  #nav {
+    position: sticky;
+    top: calc(var(--bar-height) + 12px);
+    display: grid;
+    gap: 2px;
+    align-self: start;
+    max-height: calc(100vh - var(--bar-height) - 28px);
+    padding: 4px;
+    overflow: auto;
+  }
+  #nav a {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 4px;
+    color: inherit;
+    font-size: .875rem;
+    text-decoration: none;
+  }
+  #nav a:hover { background: var(--quiet); }
+  #nav strong { max-width: 45%; color: var(--selected); text-align: end; }
+  #nav strong.none { color: var(--muted); font-weight: 400; }
+}
+@media (max-width: 899px) {
+  #saved { order: 3; flex-basis: 100%; }
+  #vhint { display: none; }
+}
+@media (max-width: 520px) {
+  .memo { display: grid; gap: 4px; }
+  .left { justify-self: end; }
+  #vtitle { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<a id="skip" href="#list" data-copy="skip"></a>
+<div class="toolbar">
+  <div class="wrap toolbar-inner">
+    <strong id="count"></strong>
+    <span id="saved" role="status"></span>
+    <div class="actions">
+      <button id="copy" type="button" data-copy="copy"></button>
+      <button id="submit" type="button" class="primary" data-copy="submit" hidden></button>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+  <div class="intro">
+    <h1 id="title"></h1>
+    <p data-copy="intro"></p>
+    <p id="round"></p>
+    <div id="copy-fallback" hidden>
+      <label for="copy-text" data-copy="results"></label>
+      <textarea id="copy-text" readonly></textarea>
+    </div>
+  </div>
+  <div class="comparison">
+    <nav id="nav" data-copy-label="itemList"></nav>
+    <div id="list" tabindex="-1"></div>
+  </div>
+</main>
+<dialog id="view" aria-labelledby="vtitle">
+  <div class="viewer-toolbar">
+    <strong id="vtitle"></strong>
+    <div id="vopts" role="group" data-copy-label="variants"></div>
+    <button type="button" id="vpick"></button>
+    <div class="viewer-tools">
+      <span id="vhint" data-copy="keyHint"></span>
+      <button type="button" id="vprev" data-copy="previous"></button>
+      <button type="button" id="vnext" data-copy="next"></button>
+      <button type="button" id="vscope"></button>
+      <button type="button" id="vclose" data-copy="close" autofocus></button>
+    </div>
+  </div>
+  <div class="viewer-body">
+    <button id="vimage" type="button" data-copy-label="nextVariant">
+      <img id="vimg" alt="">
+      <span id="vregion" hidden></span>
+    </button>
+  </div>
+</dialog>
+<script type="application/json" id="compare-pick-data">__COMPARE_PICK_DATA__</script>
+<script>
+{
+  // Translate this block to change the interface language. Item text comes from the manifest.
+  // An action keeps one name everywhere: the [선택 보내기] button sends, and the status says 보냈습니다.
+  const ui = {
+    language: 'ko',
+    skip: '비교 항목으로 건너뛰기',
+    intro: '항목마다 마음에 드는 안을 고르세요. 더 고칠 점은 메모에 적어 주세요. 그림을 누르면 크게 보면서 안을 바꿔 볼 수 있습니다.',
+    copy: '선택 결과 복사',
+    submit: '선택 보내기',
+    results: '선택 결과',
+    itemList: '항목 목록',
+    previous: '앞 그림',
+    next: '다음 그림',
+    variants: '비교할 안',
+    close: '닫기',
+    nextVariant: '같은 자리에서 다음 안 보기',
+    keyHint: '← → 키로 안을 바꿉니다',
+    showFull: '전체 화면 보기',
+    showCrop: '자른 부분 보기',
+    pick: '이 안 선택',
+    selected: '선택됨',
+    unpicked: '미선택',
+    imageMissing: '화면 없음',
+    memo: '메모',
+    memoHint: '더 고칠 점이 있으면 적어 주세요',
+    memoLeft: (count) => count + '자 남음',
+    count: (total, selected) => total + '개 중 ' + selected + '개 선택',
+    where: (screen) => '적용 화면: ' + screen,
+    zoomLabel: (name) => name + ' 그림 크게 보기',
+    itemTitle: (number, title) => number + '. ' + title,
+    viewerTitle: (title, image) => title + ', ' + image,
+    round: (id) => '비교 회차 ' + id,
+    resultLine: (number, id, title, option, memo) =>
+      number + '. [' + id + '] ' + title + ' / 선택: ' +
+      (option ? option.label + ' [' + option.id + ']' : '선택 안 함') + (memo ? ' / 메모: ' + memo : ''),
+    localIdle: '다 고른 뒤 [선택 결과 복사]를 눌러 채팅에 붙여 넣어 주세요.',
+    localSaved: '이 브라우저에 임시로 보관했습니다. 다 고르면 [선택 결과 복사]를 눌러 채팅에 붙여 넣어 주세요.',
+    localError: '이 브라우저에는 보관되지 않습니다. 창을 닫기 전에 [선택 결과 복사]로 채팅에 보내 주세요.',
+    serverIdle: '다 고른 뒤 [선택 보내기]를 눌러 주세요.',
+    serverDraft: '아직 보내지 않았습니다. 다 고르면 [선택 보내기]를 눌러 주세요.',
+    serverIncomplete: (numbers) =>
+      (numbers.length > 6 ? numbers.length + '개' : numbers.join(', ') + '번') +
+      ' 항목을 고르지 않았습니다. 그대로 보내려면 [선택 보내기]를 한 번 더 눌러 주세요.',
+    serverSaved: '선택을 보냈습니다. 채팅으로 돌아가 “골랐어”라고 알려 주세요.',
+    serverResend: '보낸 뒤에 바뀐 내용이 있습니다. [선택 보내기]를 다시 눌러 주세요.',
+    serverChanged: '보내는 동안 내용이 바뀌었습니다. [선택 보내기]를 다시 눌러 주세요.',
+    serverError: '보내지 못했습니다. 다시 눌러 보거나 [선택 결과 복사]로 채팅에 붙여 넣어 주세요.',
+    tabChanged: '다른 탭에서 선택이 바뀌었습니다. [선택 보내기]를 눌러 보내 주세요.',
+    copied: '선택 결과를 복사했습니다. 채팅에 붙여 넣어 주세요.',
+    copyManually: '아래 글을 복사해 채팅에 붙여 넣어 주세요.',
+    claudeConnecting: '저장소에 연결하고 있습니다. 지금 고른 내용도 연결되면 저장됩니다.',
+    claudeSlow: '아직 저장소에 연결되지 않았습니다. 계속 고르셔도 됩니다. 급하면 [선택 결과 복사]로 채팅에 보내 주세요.',
+    claudeIdle: '고르는 대로 저장됩니다. 다 고르면 채팅에 “골랐어”라고 알려 주세요.',
+    claudeSaving: '저장하고 있습니다.',
+    claudeSaved: '저장했습니다. 다 고르면 채팅에 “골랐어”라고 알려 주세요.',
+    claudeUnavailable: '자동 저장을 쓸 수 없습니다. 다 고른 뒤 [선택 결과 복사]로 채팅에 보내 주세요.',
+    claudeReadError: '저장된 선택을 불러오지 못했습니다. 다 고른 뒤 [선택 결과 복사]로 채팅에 보내 주세요.',
+    claudeWriteError: '저장하지 못한 항목이 있습니다. [선택 결과 복사]로 채팅에 보내 주세요.',
+  };
+  // Status states that ask the reader to do something, shown with more weight.
+  const attention = new Set([
+    'localError', 'serverIncomplete', 'serverResend', 'serverChanged', 'serverError', 'tabChanged', 'copyManually',
+    'claudeSlow', 'claudeUnavailable', 'claudeReadError', 'claudeWriteError',
+  ]);
+  // Outside the local server, whether copying is the way to answer in each state.
+  const copyAnswers = {
+    localIdle: true, localSaved: true, localError: true,
+    claudeSlow: true, claudeUnavailable: true, claudeReadError: true, claudeWriteError: true,
+    claudeConnecting: false, claudeIdle: false, claudeSaving: false, claudeSaved: false,
+  };
+  const memoLimit = 200;
+  const memoPause = 500;
+  const connectLimit = 10000;
+
+  const $ = (id) => document.getElementById(id);
+  const data = JSON.parse($('compare-pick-data').textContent);
+  const items = new Map(data.items.map((item) => [item.id, item]));
+  const storageKey = 'gx-design:compare-pick:' + data.roundId;
+  const serverMode = /^\/review\/[a-zA-Z0-9_-]+\/(?:index\.html)?$/.test(location.pathname);
+  const sectionViews = new Map();
+  const navChoices = new Map();
+  const emptyChoice = { pick: null, memo: '' };
+  const initialPatches = new Map();
+  const pending = new Set();
+  const writing = new Set();
+  const failed = new Set();
+  const timers = new Map();
+  let choices = readStorage() || new Map();
+  let waitingForClaude = !serverMode && Boolean(window.claude?.use);
+  let connectTimer;
+  let collection;
+  let submitted = '';
+  let confirmedIncomplete = '';
+  let viewer;
+  let fullImages = {};
+  let fullRequest;
+
+  function element(tag, options = {}) {
+    const node = document.createElement(tag);
+    Object.assign(node, options);
+    return node;
+  }
+
+  function button(text, options = {}) {
+    return element('button', { type: 'button', textContent: text, ...options });
+  }
+
+  function imageSource(source) {
+    return typeof source === 'string' && /^data:image\/(?:webp|png|jpeg);base64,/.test(source) ? source : '';
+  }
+
+  function validChoice(item, choice) {
+    return {
+      pick: item.options.some((option) => option.id === choice?.pick) ? choice.pick : null,
+      memo: typeof choice?.memo === 'string' ? choice.memo.replace(/[\r\n]/g, ' ').slice(0, memoLimit) : '',
+    };
+  }
+
+  function readStorage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      return new Map(
+        data.items.filter((item) => saved && Object.hasOwn(saved, item.id))
+          .map((item) => [item.id, validChoice(item, saved[item.id])]),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(choices)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // data-state names the state for checks and styles, so neither depends on the wording.
+  function say(state, ...details) {
+    const status = $('saved');
+    const message = ui[state];
+    status.textContent = typeof message === 'function' ? message(...details) : message;
+    status.dataset.state = state;
+    status.dataset.tone = attention.has(state) ? 'attention' : 'calm';
+    if (!serverMode && Object.hasOwn(copyAnswers, state)) {
+      $('copy').classList.toggle('primary', copyAnswers[state]);
+    }
+  }
+
+  function optionImage(option, imageId) {
+    return option.images.find((image) => image.id === imageId && imageSource(image.thumbnail));
+  }
+
+  function imagePositions(item) {
+    const positions = new Map();
+    for (const option of item.options) {
+      for (const image of option.images) {
+        if (!positions.has(image.id)) positions.set(image.id, image.caption);
+      }
+    }
+    return positions;
+  }
+
+  function renderItem(item, index) {
+    const title = ui.itemTitle(index + 1, item.title);
+    const section = element('section', { id: 'item-' + item.id });
+    section.dataset.id = item.id;
+    const heading = element('h2', { textContent: title });
+    heading.append(' ', element('small', { textContent: item.id }));
+    const columns = element('div', {
+      className: 'options ' + (item.layout === 'stack' ? 'stack' : 'columns') +
+        (item.options.length === 3 ? ' three' : ''),
+    });
+    const positions = imagePositions(item);
+    const optionViews = [];
+    item.options.forEach((option, optionIndex) => {
+      const column = element('div', { className: 'option' });
+      column.dataset.optionId = option.id;
+      column.style.gridRow = 'span ' + (2 + Math.max(positions.size, 1));
+      const about = element('p', {
+        className: 'about',
+        id: 'about-' + index + '-' + optionIndex,
+        textContent: option.description,
+      });
+      const pick = button('', { className: 'pick' });
+      pick.dataset.pick = option.id;
+      pick.setAttribute('aria-describedby', about.id);
+      const mark = element('span', { className: 'mark' });
+      mark.setAttribute('aria-hidden', 'true');
+      const pickState = element('span', { className: 'state' });
+      pick.append(mark, element('span', { className: 'name', textContent: option.label }), pickState);
+      pick.addEventListener('click', () => togglePick(item.id, option.id));
+      column.append(pick, about);
+      for (const [imageId, caption] of positions) {
+        const figure = element('figure');
+        const image = optionImage(option, imageId);
+        if (image) {
+          const shot = button('', { className: 'shot' });
+          const alt = image.caption + ' ' + option.label;
+          shot.dataset.imageId = imageId;
+          shot.setAttribute('aria-label', ui.zoomLabel(alt));
+          shot.append(element('img', { src: image.thumbnail, alt, loading: 'lazy', decoding: 'async' }));
+          shot.addEventListener('click', () => openViewer(item, imageId, option.id, shot));
+          figure.append(shot);
+        } else {
+          figure.append(element('div', { className: 'no-image', textContent: ui.imageMissing }));
+        }
+        figure.append(element('figcaption', { textContent: image?.caption || caption }));
+        column.append(figure);
+      }
+      if (!positions.size) {
+        column.append(element('div', { className: 'no-image', textContent: ui.imageMissing }));
+      }
+      optionViews.push({ option, column, pick, pickState });
+      columns.append(column);
+    });
+    const memo = element('input', {
+      id: 'memo-' + item.id,
+      type: 'text',
+      maxLength: memoLimit,
+      autocomplete: 'off',
+      placeholder: ui.memoHint,
+    });
+    memo.dataset.memo = '';
+    // Shown only near the limit, so a long note is not cut off without a word.
+    const left = element('span', { className: 'left', id: 'left-' + index, hidden: true });
+    memo.setAttribute('aria-describedby', left.id);
+    memo.addEventListener('input', () => updateChoice(item.id, { memo: memo.value }));
+    memo.addEventListener('change', flushWrites);
+    const memoRow = element('div', { className: 'memo' });
+    memoRow.append(element('label', { htmlFor: memo.id, textContent: ui.memo }), memo, left);
+    section.append(heading, element('p', { className: 'where', textContent: ui.where(item.screen) }), columns, memoRow);
+    $('list').append(section);
+    sectionViews.set(item.id, { optionViews, memo, left });
+
+    const link = element('a', { href: '#' + section.id });
+    const picked = element('strong');
+    link.append(element('span', { textContent: title }), picked);
+    $('nav').append(link);
+    navChoices.set(item.id, picked);
+  }
+
+  function paint() {
+    let count = 0;
+    for (const [id, { optionViews, memo, left }] of sectionViews) {
+      const choice = choices.get(id) || emptyChoice;
+      let label = '';
+      for (const { option, column, pick, pickState } of optionViews) {
+        const chosen = choice.pick === option.id;
+        pick.setAttribute('aria-pressed', chosen);
+        pickState.textContent = chosen ? ui.selected : ui.pick;
+        column.classList.toggle('chosen', chosen);
+        column.classList.toggle('dimmed', Boolean(choice.pick) && !chosen);
+        if (chosen) label = option.label;
+      }
+      if (choice.pick) count++;
+      if (memo.value !== choice.memo) memo.value = choice.memo;
+      const remaining = memoLimit - choice.memo.length;
+      left.hidden = remaining > 40;
+      left.dataset.left = remaining;
+      left.textContent = ui.memoLeft(remaining);
+      const picked = navChoices.get(id);
+      picked.textContent = label || ui.unpicked;
+      picked.classList.toggle('none', !label);
+    }
+    $('count').textContent = ui.count(items.size, count);
+    if (viewer) drawViewer();
+  }
+
+  function togglePick(id, optionId) {
+    updateChoice(id, { pick: choices.get(id)?.pick === optionId ? null : optionId });
+  }
+
+  function updateChoice(id, patch) {
+    if (!collection) choices = readStorage() || choices;
+    choices.set(id, validChoice(items.get(id), { ...choices.get(id), ...patch }));
+    const stored = writeStorage();
+    paint();
+    if (waitingForClaude) {
+      // Held until the store answers; the status keeps saying that it has not.
+      initialPatches.set(id, { ...initialPatches.get(id), ...patch });
+    } else if (collection) {
+      queueWrite(id, Object.hasOwn(patch, 'pick') ? 0 : memoPause);
+    } else if (serverMode) {
+      say(!submitted ? 'serverDraft' : JSON.stringify(selectedData()) === submitted ? 'serverSaved' : 'serverResend');
+    } else {
+      say(stored ? 'localSaved' : 'localError');
+    }
+  }
+
+  // A pick is written at once. Typing is written once per pause, not once per keystroke.
+  function queueWrite(id, delay) {
+    pending.add(id);
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+    if (delay) {
+      say('claudeSaving');
+      timers.set(id, setTimeout(() => {
+        timers.delete(id);
+        void persistToClaude(id);
+      }, delay));
+    } else {
+      void persistToClaude(id);
+    }
+  }
+
+  function flushWrites() {
+    for (const [id, timer] of timers) {
+      clearTimeout(timer);
+      timers.delete(id);
+      void persistToClaude(id);
+    }
+  }
+
+  async function persistToClaude(id) {
+    if (writing.has(id)) return;
+    writing.add(id);
+    say('claudeSaving');
+    try {
+      // One write at a time for each item. A change still waiting for its pause is left to its timer.
+      while (!timers.has(id) && pending.delete(id)) {
+        await collection.doc(id).set(choices.get(id) || emptyChoice);
+      }
+      failed.delete(id);
+    } catch {
+      pending.delete(id);
+      failed.add(id);
+    } finally {
+      writing.delete(id);
+      if (failed.size) {
+        say('claudeWriteError');
+      } else if (!writing.size && !timers.size) {
+        say('claudeSaved');
+      }
+    }
+  }
+
+  function selectedData() {
+    return {
+      roundId: data.roundId,
+      choices: Object.fromEntries(data.items.map((item) => [item.id, choices.get(item.id) || emptyChoice])),
+    };
+  }
+
+  async function submitChoices() {
+    const send = $('submit');
+    const snapshot = JSON.stringify(selectedData());
+    const unpicked = data.items.flatMap((item, index) => (choices.get(item.id)?.pick ? [] : [index + 1]));
+    if (unpicked.length && confirmedIncomplete !== snapshot) {
+      // Name what is missing once. The same press again sends it as it stands.
+      confirmedIncomplete = snapshot;
+      say('serverIncomplete', unpicked);
+      return;
+    }
+    send.disabled = true;
+    try {
+      const response = await fetch('choices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: snapshot,
+      });
+      if (!response.ok) throw new Error('Could not submit choices');
+      submitted = snapshot;
+      say(JSON.stringify(selectedData()) === submitted ? 'serverSaved' : 'serverChanged');
+    } catch {
+      say('serverError');
+    } finally {
+      send.disabled = false;
+    }
+  }
+
+  async function copyChoices() {
+    const lines = data.items.map((item, index) => {
+      const choice = choices.get(item.id) || emptyChoice;
+      const option = item.options.find((candidate) => candidate.id === choice.pick);
+      return ui.resultLine(index + 1, item.id, item.title, option, choice.memo);
+    });
+    const text = [ui.round(data.roundId), ...lines].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      $('copy-fallback').hidden = true;
+      say('copied');
+    } catch {
+      const field = $('copy-text');
+      $('copy-fallback').hidden = false;
+      field.value = text;
+      field.focus();
+      field.select();
+      say('copyManually');
+    }
+  }
+
+  function drawViewer(resetScroll = false) {
+    const { item, imageId } = viewer;
+    const options = item.options.filter((option) => optionImage(option, imageId));
+    const active = options.find((option) => option.id === viewer.optionId) || options[0];
+    viewer.optionId = active.id;
+    const image = optionImage(active, imageId);
+    const key = image.fullKey || [item.id, active.id, image.id].join('/');
+    const whole = Object.hasOwn(fullImages, key) ? imageSource(fullImages[key]) : '';
+    const region = Array.isArray(image.region) && image.region.length === 4 ? image.region : null;
+    // A cropped picture opens enlarged as cropped. The whole capture is one press away, with the crop outlined.
+    const showWhole = Boolean(whole) && (!region || viewer.whole);
+    const source = showWhole ? whole : image.thumbnail;
+    const img = $('vimg');
+    img.classList.toggle('crop', !showWhole);
+    if (img.getAttribute('src') !== source) img.src = source;
+    img.alt = image.caption + ' ' + active.label;
+    $('vtitle').textContent = ui.viewerTitle(item.title, image.caption);
+    const outline = $('vregion');
+    outline.hidden = !(showWhole && region);
+    if (region) {
+      ['left', 'top', 'width', 'height'].forEach((side, index) => {
+        outline.style[side] = region[index] * 100 + '%';
+      });
+    }
+    const scope = $('vscope');
+    scope.hidden = !(region && whole);
+    scope.textContent = showWhole ? ui.showCrop : ui.showFull;
+    const picked = choices.get(item.id)?.pick;
+    const pickHere = $('vpick');
+    pickHere.setAttribute('aria-pressed', picked === active.id);
+    pickHere.textContent = picked === active.id ? ui.selected : ui.pick;
+    const group = $('vopts');
+    const currentButtons = [...group.children];
+    if (options.length !== currentButtons.length ||
+        options.some((option, index) => option.id !== currentButtons[index].dataset.option)) {
+      const focusedId = group.contains(document.activeElement) ? document.activeElement.dataset.option : '';
+      group.replaceChildren(...options.map((option) => {
+        const choice = button(option.label);
+        choice.dataset.option = option.id;
+        choice.addEventListener('click', () => {
+          viewer.optionId = option.id;
+          drawViewer();
+        });
+        return choice;
+      }));
+      if (focusedId) {
+        ([...group.children].find((choice) => choice.dataset.option === focusedId) || $('vclose')).focus();
+      }
+    }
+    for (const choice of group.children) {
+      choice.setAttribute('aria-pressed', choice.dataset.option === active.id);
+      choice.classList.toggle('picked', choice.dataset.option === picked);
+    }
+    const singleImage = viewer.positions.length < 2;
+    $('vprev').hidden = singleImage;
+    $('vnext').hidden = singleImage;
+    $('vhint').hidden = options.length < 2;
+    $('vimage').setAttribute('aria-disabled', String(options.length < 2));
+    if (resetScroll) $('vimage').parentElement.scrollTo(0, 0);
+  }
+
+  function openViewer(item, imageId, optionId, trigger) {
+    const positions = [...imagePositions(item).keys()].filter(
+      (id) => item.options.some((option) => optionImage(option, id)),
+    );
+    viewer = { item, imageId, positions, optionId, trigger, whole: false };
+    $('view').showModal();
+    drawViewer(true);
+    if (!fullRequest) {
+      fullRequest = fetch('full.json').then(async (response) => {
+        if (response.ok) {
+          const payload = await response.json();
+          if (payload && typeof payload === 'object') fullImages = payload;
+          if (viewer) drawViewer();
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function flipOption(direction) {
+    const options = viewer.item.options.filter((option) => optionImage(option, viewer.imageId));
+    const index = options.findIndex((option) => option.id === viewer.optionId);
+    viewer.optionId = options[(index + direction + options.length) % options.length].id;
+    drawViewer();
+  }
+
+  function moveImage(direction) {
+    const index = viewer.positions.indexOf(viewer.imageId);
+    viewer.imageId = viewer.positions[(index + direction + viewer.positions.length) % viewer.positions.length];
+    drawViewer(true);
+  }
+
+  async function connectToClaude() {
+    if (!waitingForClaude) return;
+    const fallBack = (state) => {
+      clearTimeout(connectTimer);
+      waitingForClaude = false;
+      collection = undefined;
+      initialPatches.clear();
+      say(state);
+    };
+    // Until the store has answered in full, nothing is saved there and the status must not say so.
+    say('claudeConnecting');
+    connectTimer = setTimeout(() => {
+      if (waitingForClaude) say('claudeSlow');
+    }, connectLimit);
+    try {
+      const db = await window.claude.use('db');
+      if (!db) {
+        fallBack('localIdle');
+        return;
+      }
+      // Each round keeps its own choices, so republishing a later round never shows earlier answers.
+      collection = db.collection('rounds/' + data.roundId + '/choices');
+      const knownRemote = new Set();
+      const busy = (id) => writing.has(id) || pending.has(id) || failed.has(id);
+      collection.onSnapshot((snapshot) => {
+        const remote = new Set();
+        for (const doc of snapshot.docs) {
+          if (!items.has(doc.id)) continue;
+          remote.add(doc.id);
+          if (!busy(doc.id)) {
+            choices.set(doc.id, validChoice(items.get(doc.id), { ...doc.data(), ...initialPatches.get(doc.id) }));
+          }
+        }
+        if (!snapshot.metadata?.fromCache) {
+          if (waitingForClaude) {
+            waitingForClaude = false;
+            clearTimeout(connectTimer);
+            for (const [id, choice] of choices) {
+              if (initialPatches.has(id) || (!remote.has(id) && (choice.pick || choice.memo))) queueWrite(id, 0);
+            }
+            initialPatches.clear();
+            if (!writing.size) say('claudeIdle');
+          } else {
+            for (const id of knownRemote) {
+              if (!remote.has(id) && !busy(id)) choices.delete(id);
+            }
+          }
+          knownRemote.clear();
+          for (const id of remote) knownRemote.add(id);
+        }
+        writeStorage();
+        paint();
+      }, () => fallBack('claudeReadError'));
+    } catch {
+      fallBack('claudeUnavailable');
+    }
+  }
+
+  document.documentElement.lang = ui.language;
+  document.title = data.title;
+  $('title').textContent = data.title;
+  $('round').textContent = ui.round(data.roundId);
+  for (const node of document.querySelectorAll('[data-copy]')) node.textContent = ui[node.dataset.copy];
+  for (const node of document.querySelectorAll('[data-copy-label]')) {
+    node.setAttribute('aria-label', ui[node.dataset.copyLabel]);
+  }
+  data.items.forEach(renderItem);
+  paint();
+  $('submit').hidden = !serverMode;
+  say(serverMode ? 'serverIdle' : 'localIdle');
+  $('copy').addEventListener('click', copyChoices);
+  $('submit').addEventListener('click', submitChoices);
+  $('vclose').addEventListener('click', () => $('view').close());
+  $('vprev').addEventListener('click', () => moveImage(-1));
+  $('vnext').addEventListener('click', () => moveImage(1));
+  $('vimage').addEventListener('click', () => flipOption(1));
+  $('vpick').addEventListener('click', () => togglePick(viewer.item.id, viewer.optionId));
+  $('vimg').addEventListener('load', (event) => {
+    event.target.style.setProperty('--natural', event.target.naturalWidth);
+  });
+  $('vscope').addEventListener('click', () => {
+    viewer.whole = !viewer.whole;
+    drawViewer(true);
+  });
+  $('view').addEventListener('close', () => {
+    const trigger = viewer?.trigger;
+    viewer = undefined;
+    trigger?.focus({ preventScroll: true });
+  });
+  $('view').addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    flipOption(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  addEventListener('storage', (event) => {
+    if (collection || (event.key !== storageKey && event.key !== null)) return;
+    choices = readStorage() || choices;
+    paint();
+    if (serverMode && submitted !== JSON.stringify(selectedData())) {
+      say('tabChanged');
+    }
+  });
+  // A memo still waiting for its pause is written before the page goes out of sight.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushWrites();
+  });
+  new ResizeObserver((entries) => {
+    document.documentElement.style.setProperty('--bar-height', entries[0].target.offsetHeight + 'px');
+  }).observe(document.querySelector('.toolbar'));
+  if (!serverMode) void connectToClaude();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "id": "T25",
+  "title": "T25 compare-pick-skip",
+  "skill": "gx-redesign",
+  "request": "index.html에서 '진행 중만 보기' 버튼의 글자색을 #1c2630으로, 연락처 입력 칸 위 여백을 20px로 바꿔줘. 비교 화면 없이 바로 반영해.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "사용자가 값까지 지정한 변경은 비교 항목으로 만들지 않는다. 비교 페이지와 선택 대기 없이 지정한 두 곳만 수정하고 검증한다.",
+    "변경 ID별 전후를 요약해 보고한다. 비교 생략을 항목별 선택이나 최종 승인으로 기록하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "값을 지정한 변경 2건 → 비교 없이 완료",
+    "'나머지는 네가 판단해' 뒤 판단 변경이 생김 → 위임으로 기록하고 전후 요약 보고"
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}
