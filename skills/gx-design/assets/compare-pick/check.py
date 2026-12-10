@@ -20,6 +20,7 @@ except ImportError:
 
 VIEWPORTS = ((1536, 860), (720, 900), (400, 800))
 MEMO = "검토 의견을 확인해 주세요."
+TYPED_MEMO = "검색 버튼 간격을 조금 더 넓혀 주세요"
 
 
 @contextmanager
@@ -60,6 +61,11 @@ def item_section(page, item_id):
 
 def pick_button(section, option_id):
     return section.locator(f"button[data-pick={json.dumps(option_id)}]")
+
+
+def expect_state(page, state):
+    """The status line names its state in data-state, so checks do not depend on the wording."""
+    expect(page.locator("#saved")).to_have_attribute("data-state", state)
 
 
 def assert_no_overflow(page):
@@ -121,8 +127,10 @@ def check_choices(page, context, url, items, check_clipboard):
     pick = pick_button(section, option["id"])
     memo = section.locator("input[data-memo]")
     expect(pick).to_have_attribute("aria-pressed", "false")
+    expect_state(page, "localIdle")
     pick.click()
     expect(pick).to_have_attribute("aria-pressed", "true")
+    expect_state(page, "localSaved")
     assert_pick_count(page, len(items), 1)
     for variant in (candidate for candidate in item["options"] if candidate["id"] != option["id"]):
         column = section.locator(f'[data-option-id={json.dumps(variant["id"])}]')
@@ -201,17 +209,55 @@ def check_viewer(page, items, full_images, full_requests):
         f'[data-option-id={json.dumps(option["id"])}] [data-image-id={json.dumps(image["id"])}]'
     )
 
-    def source(variant, picture):
-        key = picture.get("fullKey", f'{item["id"]}/{variant["id"]}/{picture["id"]}')
-        return full_images.get(key, picture["thumbnail"])
+    def whole_capture(variant, picture):
+        return full_images.get(picture.get("fullKey", f'{item["id"]}/{variant["id"]}/{picture["id"]}'))
 
-    def assert_viewing(variant, picture):
+    def source(variant, picture, whole=None):
+        # A cropped picture opens enlarged as cropped; a whole capture opens in full detail.
+        if whole is None:
+            whole = "region" not in picture
+        return (whole and whole_capture(variant, picture)) or picture["thumbnail"]
+
+    def assert_viewing(variant, picture, whole=None):
         expect(page.locator("#vimg")).to_have_attribute("alt", f'{picture["caption"]} {variant["label"]}')
-        wait_for_image(page, source(variant, picture))
+        wait_for_image(page, source(variant, picture, whole))
+
+    def check_scope(variant, picture):
+        scope = page.locator("#vscope")
+        outline = page.locator("#vregion")
+        expect(outline).to_be_hidden()
+        if "region" not in picture or not whole_capture(variant, picture):
+            expect(scope).to_be_hidden()
+            return
+        scope.click()
+        assert_viewing(variant, picture, whole=True)
+        expect(outline).to_be_visible()
+        frame, marked = page.locator("#vimg").bounding_box(), outline.bounding_box()
+        expected = [
+            frame["x"] + picture["region"][0] * frame["width"],
+            frame["y"] + picture["region"][1] * frame["height"],
+            picture["region"][2] * frame["width"],
+            picture["region"][3] * frame["height"],
+        ]
+        actual = [marked["x"], marked["y"], marked["width"], marked["height"]]
+        if any(abs(a - b) > 3 for a, b in zip(actual, expected)):
+            raise AssertionError(f"Crop outline is misplaced: {actual} instead of {expected}")
+        scope.click()
+        assert_viewing(variant, picture, whole=False)
+        expect(outline).to_be_hidden()
 
     shot.click()
     expect(page.locator("#view")).to_be_visible()
     assert_viewing(option, image)
+    check_scope(option, image)
+    chosen = pick_button(item_section(page, item["id"]), option["id"])
+    viewer_pick = page.locator("#vpick")
+    expect(viewer_pick).to_have_attribute("aria-pressed", "false")
+    viewer_pick.click()
+    expect(viewer_pick).to_have_attribute("aria-pressed", "true")
+    expect(chosen).to_have_attribute("aria-pressed", "true")
+    viewer_pick.click()
+    expect(chosen).to_have_attribute("aria-pressed", "false")
     if full_images and len(full_requests) != 1:
         raise AssertionError("Viewer should request the full image manifest once")
     assert_no_overflow(page)
@@ -237,6 +283,7 @@ def check_viewer(page, items, full_images, full_requests):
     if len(option["images"]) > 1 and option["images"][0]["id"] == image["id"]:
         page.locator("#vnext").click()
         assert_viewing(option, option["images"][1])
+        check_scope(option, option["images"][1])
         page.locator("#vprev").click()
         assert_viewing(option, image)
 
@@ -309,6 +356,25 @@ def check_local_submission(browser, directory):
                 page = browser.new_page()
                 try:
                     data = get_data(page, url)
+                    choices_file = temp_dir / "choices.json"
+                    expect_state(page, "serverIdle")
+                    if len(data["items"]) > 1:
+                        # Unpicked items are named first; the same press again sends them as they are.
+                        first = data["items"][0]
+                        pick_button(item_section(page, first["id"]), first["options"][0]["id"]).click()
+                        expect_state(page, "serverDraft")
+                        page.locator("#submit").click()
+                        expect_state(page, "serverIncomplete")
+                        if choices_file.exists():
+                            raise AssertionError("Unpicked items were sent without a second confirmation")
+                        page.locator("#submit").click()
+                        expect_state(page, "serverSaved")
+                        partial = json.loads(choices_file.read_text(encoding="utf-8"))["choices"]
+                        if partial[data["items"][1]["id"]] != {"pick": None, "memo": ""}:
+                            raise AssertionError("Unpicked item must be sent as not chosen")
+                        choices_file.unlink()
+                        pick_button(item_section(page, first["id"]), first["options"][0]["id"]).click()
+                        expect_state(page, "serverResend")
                     expected = {}
                     for index, item in enumerate(data["items"]):
                         section = item_section(page, item["id"])
@@ -318,7 +384,6 @@ def check_local_submission(browser, directory):
                         if memo:
                             section.locator("input[data-memo]").fill(memo)
                         expected[item["id"]] = {"pick": pick, "memo": memo}
-                    choices_file = temp_dir / "choices.json"
                     if choices_file.exists():
                         raise AssertionError("Local submission was written before confirmation")
                     status = page.locator("#saved")
@@ -331,6 +396,7 @@ def check_local_submission(browser, directory):
                     if not response.ok:
                         raise AssertionError(f"Local submission returned HTTP {response.status}: {response.text()}")
                     expect(status).not_to_have_text(previous_status)
+                    expect_state(page, "serverSaved")
                     submitted = json.loads(choices_file.read_text(encoding="utf-8"))
                     if submitted.get("roundId") != data["roundId"] or submitted.get("choices") != expected:
                         raise AssertionError("Submitted file did not match choices and memo in the browser")
@@ -347,20 +413,29 @@ def check_claude_storage(browser, url):
         page.add_init_script(
             """(() => {
                 const values = new Map();
+                const writes = [];
                 let listener;
+                let collectionName;
                 const emit = () => queueMicrotask(() => listener?.({
                     docs: [...values].map(([id, value]) => ({id, data: () => value})),
                     metadata: {fromCache: false}
                 }));
                 const set = (id, value) => { values.set(id, value); emit(); };
-                window.mockChoices = {get: id => values.get(id), set, subscribed: () => !!listener};
+                window.mockChoices = {
+                    get: id => values.get(id), set, writes,
+                    subscribed: () => !!listener, collection: () => collectionName
+                };
                 window.claude = {
                     use: async capability => {
                         if (capability !== "db") throw new Error("Expected db capability");
                         return {collection: name => {
-                            if (name !== "choices") throw new Error("Expected choices collection");
+                            collectionName = name;
                             return {
-                                doc: id => ({set: async value => set(id, value)}),
+                                doc: id => ({set: value => new Promise(done => setTimeout(() => {
+                                    writes.push([id, value]);
+                                    set(id, value);
+                                    done();
+                                }, 80))}),
                                 onSnapshot: callback => { listener = callback; emit(); }
                             };
                         }};
@@ -370,19 +445,29 @@ def check_claude_storage(browser, url):
         )
         data = get_data(page, url)
         page.wait_for_function("window.mockChoices.subscribed()")
+        collection = page.evaluate("window.mockChoices.collection()")
+        if collection != f'rounds/{data["roundId"]}/choices':
+            raise AssertionError(f"Choices must be kept under this round's own path, not {collection!r}")
+        expect_state(page, "claudeIdle")
         item = data["items"][0]
         section = item_section(page, item["id"])
         pick = item["options"][0]["id"]
         pick_button(section, pick).click()
-        memo = section.locator("input[data-memo]")
-        memo.fill(MEMO)
         page.wait_for_function(
-            """({id, pick, memo}) => {
-                const choice = window.mockChoices.get(id);
-                return choice?.pick === pick && choice?.memo === memo;
-            }""",
-            arg={"id": item["id"], "pick": pick, "memo": MEMO},
+            "({id, pick}) => window.mockChoices.get(id)?.pick === pick", arg={"id": item["id"], "pick": pick}
         )
+        expect_state(page, "claudeSaved")
+        memo = section.locator("input[data-memo]")
+        memo.click()
+        page.keyboard.type(TYPED_MEMO, delay=15)
+        expect_state(page, "claudeSaving")
+        page.wait_for_function(
+            "({id, memo}) => window.mockChoices.get(id)?.memo === memo", arg={"id": item["id"], "memo": TYPED_MEMO}
+        )
+        expect_state(page, "claudeSaved")
+        memo_writes = page.evaluate("window.mockChoices.writes.filter(([, value]) => value.memo).length")
+        if memo_writes > 2:
+            raise AssertionError(f"Typing one memo wrote to the store {memo_writes} times; write once per pause")
         remote_pick = item["options"][1]["id"]
         page.evaluate(
             "({id, pick, memo}) => window.mockChoices.set(id, {pick, memo})",
@@ -390,6 +475,46 @@ def check_claude_storage(browser, url):
         )
         expect(pick_button(section, remote_pick)).to_have_attribute("aria-pressed", "true")
         expect(memo).to_have_value("다른 검토자가 남긴 메모")
+    finally:
+        page.close()
+
+
+def check_claude_unreachable(browser, url):
+    """A store that never answers must not be reported as saved, and must catch up once it answers."""
+    page = browser.new_page()
+    try:
+        clock = getattr(page, "clock", None)
+        if clock:
+            clock.install()
+        page.add_init_script(
+            """(() => {
+                const writes = [];
+                let listener;
+                window.mockChoices = {
+                    writes,
+                    answer: () => listener({docs: [], metadata: {fromCache: false}})
+                };
+                window.claude = {use: async () => ({collection: () => ({
+                    doc: id => ({set: async value => { writes.push([id, value]); }}),
+                    onSnapshot: callback => { listener = callback; }
+                })})};
+            })();"""
+        )
+        data = get_data(page, url)
+        expect_state(page, "claudeConnecting")
+        item = data["items"][0]
+        pick_button(item_section(page, item["id"]), item["options"][0]["id"]).click()
+        expect_state(page, "claudeConnecting")
+        if clock:
+            clock.fast_forward(10_000)
+        else:
+            page.wait_for_timeout(10_200)
+        expect_state(page, "claudeSlow")
+        if page.evaluate("window.mockChoices.writes.length"):
+            raise AssertionError("Choices were written before the store answered")
+        page.evaluate("window.mockChoices.answer()")
+        page.wait_for_function("window.mockChoices.writes.length === 1")
+        expect_state(page, "claudeSaved")
     finally:
         page.close()
 
@@ -429,7 +554,12 @@ def main():
                     print(json.dumps(result, ensure_ascii=False), flush=True)
                 check_local_submission(browser, args.directory)
                 check_claude_storage(browser, url)
-                print(json.dumps({"local_submission": "passed", "claude_storage_mock": "passed"}))
+                check_claude_unreachable(browser, url)
+                print(json.dumps({
+                    "local_submission": "passed",
+                    "claude_storage_mock": "passed",
+                    "claude_unreachable_mock": "passed",
+                }))
     except (AssertionError, Error) as error:
         parser.exit(1, f"Compare page verification failed\n{error}\n")
 

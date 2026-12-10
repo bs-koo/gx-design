@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+from html import escape
 import io
 import json
 import math
@@ -14,6 +15,7 @@ from PIL import Image
 
 TEMPLATE = Path(__file__).with_name("index.template.html")
 DATA_MARKER = "__COMPARE_PICK_DATA__"
+TITLE_MARKER = "__COMPARE_PICK_TITLE__"
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 RESERVED_IDS = {"constructor", "prototype", "__proto__"}
 
@@ -170,6 +172,13 @@ def cut_image(source, capture, context):
     return source.crop(pixel_box(box, capture["scale"], source.size, context)) if box else source
 
 
+def region_of(box, size):
+    """Where a crop sits in its capture, as fractions the viewer can outline at any size."""
+    left, top, right, bottom = box
+    width, height = size
+    return [round(v, 4) for v in (left / width, top / height, (right - left) / width, (bottom - top) / height)]
+
+
 def fit_image(image, width, height=None):
     ratio = min(1, width / image.width, (height or image.height) / image.height)
     if ratio == 1:
@@ -195,7 +204,8 @@ def encode_captures(data):
                 path = capture["file"]
                 with Image.open(path) as original:
                     source = original.convert("RGB")
-                crop = cut_image(source, capture, key)
+                box = capture["crop"] and pixel_box(capture["crop"], capture["scale"], source.size, key)
+                crop = source.crop(box) if box else source
                 width = min(1500, round(800 * capture["scale"])) if (
                     item["layout"] == "columns" and capture["crop"] is None
                 ) else 1500
@@ -204,6 +214,8 @@ def encode_captures(data):
                     "caption": capture["caption"],
                     "thumbnail": webp_uri(fit_image(crop, max(1, width)), 86),
                 }
+                if box:
+                    image["region"] = region_of(box, source.size)
                 if path in full_keys:
                     image["fullKey"] = full_keys[path]
                 else:
@@ -224,7 +236,8 @@ def build(manifest, image_dir, output_dir, template_path=TEMPLATE):
         raise ValueError("compare-pick template must contain a single data marker")
     full = encode_captures(data)
     inline = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    html = template.replace(DATA_MARKER, inline)
+    # The title goes in first so that page data can never be mistaken for its marker.
+    html = template.replace(TITLE_MARKER, escape(data["title"])).replace(DATA_MARKER, inline)
     full_json = json.dumps(full, separators=(",", ":"))
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "full.json").write_text(full_json, encoding="utf-8")
