@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET_VERSION = "0.15.0"
+TARGET_VERSION = "0.16.0"
 ENTRY = "skills/gx-design/SKILL.md"
 NEW_FLOW = "skills/gx-design/FLOW-NEW.md"
 AUDIT_FLOW = "skills/gx-design/FLOW-AUDIT.md"
