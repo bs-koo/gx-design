@@ -6,6 +6,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET_VERSION = "0.15.0"
+ENTRY = "skills/gx-design/SKILL.md"
+NEW_FLOW = "skills/gx-design/FLOW-NEW.md"
+AUDIT_FLOW = "skills/gx-design/FLOW-AUDIT.md"
+REDESIGN_FLOW = "skills/gx-design/FLOW-REDESIGN.md"
+REDESIGN_INTERVIEW = "skills/gx-design/REDESIGN-INTERVIEW.md"
 NAMED_CLAUDE_AGENTS = ("design-researcher", "design-strategist", "creative-producer")
 
 
@@ -41,7 +46,7 @@ ANCHORS = {
     "skills/gx-design/VISUAL-QUALITY.md": ("polish", "핵심 여정", "컨택트 시트", "@playwright/mcp@latest"),
     "skills/gx-design/BRIEF-INTERVIEW.md": ("요청 해석 카드", "피할 것", "핵심 여정"),
     "skills/gx-design/DESIGN-IT-TWICE.md": ("다이얼", "모션 범위"),
-    "skills/gx-redesign/SKILL.md": ("점검 전용", "보고로 완료", "MOTION.md"),
+    AUDIT_FLOW: ("점검 전용", "보고로 완료", "MOTION.md"),
     "skills/gx-design/DESIGN-TONE-ANCHOR.md": ("awesome-design-md",),
     "skills/creative-production/SKILL.md": ("MOTION.md", "fps"),
     "skills/creative-review/SKILL.md": ("MOTION.md",),
@@ -53,7 +58,9 @@ MOTION_CONSUMERS = (
     "skills/gx-design/VISUAL-QUALITY.md",
     "skills/creative-production/SKILL.md",
     "skills/creative-review/SKILL.md",
-    "skills/gx-redesign/SKILL.md",
+    NEW_FLOW,
+    AUDIT_FLOW,
+    REDESIGN_FLOW,
 )
 
 
@@ -81,10 +88,10 @@ class MotionDeliveryTests(unittest.TestCase):
         self.assertLess(video, review)
 
     def test_flow_contracts_for_join_points_questions_and_codex_entry(self) -> None:
-        redesign = read_doc("skills/gx-redesign/SKILL.md")
-        self.assertIn("보고로 완료", redesign)
-        self.assertNotIn("진단 보고와 이어가기 게이트는 같은 메시지", redesign)
-        self.assertIn("고치지 말고", redesign)
+        audit = read_doc(AUDIT_FLOW)
+        self.assertIn("보고로 완료", audit)
+        self.assertNotIn("진단 보고와 이어가기 게이트는 같은 메시지", audit)
+        self.assertIn("고치지 말고", read_doc(ENTRY))
 
         brief = read_doc("skills/gx-design/BRIEF-INTERVIEW.md")
         self.assertRegex(brief, r"핵심 여정.{0,200}\[가정\]")
@@ -97,7 +104,7 @@ class MotionDeliveryTests(unittest.TestCase):
         manifest = json.loads(read_doc(".codex-plugin/plugin.json"))
         default_prompt = manifest["interface"]["defaultPrompt"]
         self.assertIn("$gx-design", default_prompt)
-        self.assertIn("$gx-redesign", default_prompt)
+        self.assertNotIn("$gx-redesign", default_prompt)
 
 
 class ReadFailureAndSlotContractTests(unittest.TestCase):
@@ -111,16 +118,18 @@ class ReadFailureAndSlotContractTests(unittest.TestCase):
         self.assertEqual(host.count(self.SLOT_TABLE_HEADER), 1)
 
     def test_both_skills_point_to_read_failure_section(self) -> None:
-        for relative_path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
+        entry = read_doc(ENTRY)
+        self.assertIn("HOST-COMPAT.md#참조-파일-읽기-실패", entry)
+        self.assertIn("지침을 못 읽었으니 일단 시안부터", entry)
+        for relative_path in (NEW_FLOW, REDESIGN_FLOW):
             text = read_doc(relative_path)
             with self.subTest(path=relative_path):
                 self.assertIn("HOST-COMPAT.md#참조-파일-읽기-실패", text)
-                self.assertIn("지침을 못 읽었으니 일단 시안부터", text)
                 stage0 = text.split("## 단계 0", 1)[1].split("\n## ", 1)[0]
                 self.assertIn("참조 파일 읽기 실패", stage0)
 
     def test_redesign_polish_contract(self) -> None:
-        redesign = read_doc("skills/gx-redesign/SKILL.md")
+        redesign = read_doc(REDESIGN_FLOW)
         self.assertNotIn("2·3을 고른 뒤", redesign)
         for term in ("polish 경로 계약", "지적 항목 외 전부", "재질문하지 않는다", "진단 ID"):
             with self.subTest(term=term):
@@ -129,8 +138,8 @@ class ReadFailureAndSlotContractTests(unittest.TestCase):
     def test_interviews_reference_slot_table(self) -> None:
         for relative_path in (
             "skills/gx-design/BRIEF-INTERVIEW.md",
-            "skills/gx-redesign/REDESIGN-INTERVIEW.md",
-            "skills/gx-redesign/SKILL.md",
+            REDESIGN_INTERVIEW,
+            REDESIGN_FLOW,
         ):
             text = read_doc(relative_path)
             with self.subTest(path=relative_path):
@@ -172,21 +181,16 @@ class UserGuideSurfaceTests(unittest.TestCase):
             text,
             (
                 "/gx-design:gx-design",
-                "/gx-design:gx-redesign",
                 "$gx-design",
-                "$gx-redesign",
                 "MIT",
                 "Apache-2.0",
             ),
         )
 
-    def test_site_explains_both_entrypoints_for_both_hosts(self) -> None:
+    def test_site_explains_the_single_entrypoint_for_both_hosts(self) -> None:
         text = read_doc("site/index.html")
-        assert_terms(
-            self,
-            text,
-            ("/gx-design:gx-design", "/gx-design:gx-redesign", "$gx-design", "$gx-redesign"),
-        )
+        assert_terms(self, text, ("/gx-design:gx-design", "$gx-design"))
+        self.assertNotIn("gx-redesign", text)
 
 
 class VersionTests(unittest.TestCase):

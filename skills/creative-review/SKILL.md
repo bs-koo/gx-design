@@ -45,9 +45,9 @@ description: BX·그래픽·UX/UI·영상 결과물의 목표·전략 적합성,
 - 레이아웃과 간격이 일관적인가?
 - 컬러와 타이포그래피가 체계적인가?
 - 이미지 스타일이 일관적인가?
-- (UI·그래픽·코드 렌더) 안티-슬롭 — AI 기본 룩 4종을 무심코 답습하지 않았는가? (VISUAL-CRAFT §1)
+- (UI·그래픽·코드 렌더) 안티-슬롭 — AI 기본 룩을 무심코 답습하지 않았는가? (VISUAL-CRAFT §1)
 - (UI·그래픽·코드 렌더) 일관성 잠금 — accent·radius 체계와 산출물의 테마 정책을 일관되게 적용했는가? 기존 제품 UI는 관련 지원 모드를 확인한다(VISUAL-CRAFT §3).
-- (UI 모션) [MOTION.md](../gx-design/MOTION.md) §A를 지키는가 — 사용 빈도에 비해 과한 모션은 없는가, ease-in을 쓰지 않았는가, 인터랙션이 300ms 이하인가(모달·드로어·마케팅 연출 예외), transform·opacity만 움직이는가, reduced-motion에서 모션을 끄는 대신 "덜" 움직이는가? 모션 지적은 MOTION §C 표(`요소·위치 | Before(전) | After(후) | Why(이유)`)로 쓴다.
+- (UI 모션) [MOTION.md](../gx-design/MOTION.md) §A를 지키는가 — 사용 빈도에 비해 과한 모션은 없는가, ease-in을 쓰지 않았는가, 인터랙션이 300ms 이하인가(모달·드로어·마케팅 연출 예외), 위치·크기 변화를 transform·opacity로만 만드는가(색 전환은 허용), reduced-motion에서 모션을 끄는 대신 "덜" 움직이는가? 모션 지적은 MOTION §C 표(`요소·위치 | Before(전) | After(후) | Why(이유)`)로 쓴다.
 - (UI·그래픽·코드 렌더·Gemini 웹 생성) 요소·카피 텔 — [ANTI-TELL-CHECKLIST.md](../gx-design/ANTI-TELL-CHECKLIST.md)의 적용 원칙으로 판정했는가? 관찰 근거와 예상 영향으로 심각도를 정하고, 미측정 영향은 휴리스틱 추정으로 표시한다. 필요한 패턴의 존재나 근거 기록 누락만으로 Major를 부여하지 않는다.
 - (시각 구조·AI 티가 검수 범위인 UI·웹 화면) [화면 교정 절차](../gx-design/ANTI-TELL-CHECKLIST.md#5-화면-교정-절차)의 결과 확인을 적용한다.
 - (코드 렌더) detect 출력이 첨부됐으면 — 실제 확인된 문제의 사용자 영향에 따라 심각도를 판정하고, advisory는 참고한다. CLI 실행 실패는 검증 제약으로 기록하고 수동 점검 근거를 확인한다. 브리프가 의도한 선택을 기계가 지적한 경우 기각 사유가 기록됐는지 확인한다.
@@ -97,7 +97,7 @@ UX/UI 진단·검수는 [UI-QUALITY.md](../gx-design/UI-QUALITY.md)의 읽기 �
 
 ### 개선 목표 달성 (리디자인 축 C)
 
-gx-redesign 단계 5의 축 C는 아래 두 표로 판정한다. 입력은 개선 브리프의 성공 기준 표([REDESIGN-INTERVIEW.md](../gx-redesign/REDESIGN-INTERVIEW.md)), 진단표(진단 ID), 제작 변경 기록, 검수 대상 실물이다.
+리디자인 검수(기존 디자인 흐름의 단계 5)의 축 C는 아래 두 표로 판정한다. 입력은 개선 브리프의 성공 기준 표([REDESIGN-INTERVIEW.md](../gx-design/REDESIGN-INTERVIEW.md)), 진단표(진단 ID), 제작 변경 기록, 검수 대상 실물이다.
 
 **1. 성공 기준 재측정** — 기준 ID마다 브리프에 적힌 **같은 관찰법**(같은 폭·경로 ID·도구·조건)으로 재측정해 `결과` 열을 채운다.
 

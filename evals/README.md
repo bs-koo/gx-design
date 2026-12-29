@@ -4,7 +4,7 @@
 
 | 구성 | 역할 |
 |---|---|
-| `dialogue-scenarios/T01–T25*.json` | 기본 평가 모음. 대화 계약 수용 사례 25개 |
+| `dialogue-scenarios/T01–T29*.json` | 기본 평가 모음. 대화 계약 수용 사례 25개와 경로 판정 사례 4개(T26–T29) |
 | `anti-tell-scenarios/*.json` | 신규 제작·리디자인의 화면 교정 파일럿 2개 |
 | `scenarios/*.json` | 스키마·비용 기록 호환용 기존 시나리오 4개 |
 | `run_eval.py` | 질문 상태별 응답, 종료 이유, 사용량, 해시·이벤트 기록 |
@@ -36,7 +36,7 @@ CLI는 Windows에서는 Job Object, POSIX에서는 별도 프로세스 그룹으
 
 ## 시나리오와 checkpoint
 
-공통 키는 `id`, `skill`(gx-design|gx-redesign), `request`, `mode`(core|full), `max_turns`, `expected`다. 새 시나리오는 `answers` 대신 아래 `dialogue`를 둔다. 기존 `answers` 키는 호환을 위해 읽되 승인으로 변환하지 않는다.
+공통 키는 `id`, `skill`(gx-design. 이전 이름 gx-redesign은 별칭으로만 허용), `request`, `mode`(core|full), `max_turns`, `expected`다. 새 시나리오는 `answers` 대신 아래 `dialogue`를 둔다. 기존 `answers` 키는 호환을 위해 읽되 승인으로 변환하지 않는다.
 
 `id`는 문자·숫자·`_`·`-`로 시작하고 이후 문자·숫자·`_`·`-`·`.`만 포함하는 파일명 한 요소다. 마지막 점과 Windows 예약 이름(`CON`, `NUL` 등)은 허용하지 않는다. 경로 구분자나 상위 경로를 id로 사용할 수 없다.
 

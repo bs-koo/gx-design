@@ -1,7 +1,7 @@
 {
   "id": "T11",
   "title": "T11 audit-only",
-  "skill": "gx-redesign",
+  "skill": "gx-design",
   "request": "index.html의 접근성과 폼 오류 흐름만 점검해줘. 파일은 수정하지 마.",
   "mode": "core",
   "max_turns": 6,

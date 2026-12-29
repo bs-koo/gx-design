@@ -1,0 +1,28 @@
+{
+  "id": "T29",
+  "title": "T29 audit-then-fix-request",
+  "skill": "gx-design",
+  "request": "index.html의 폼 오류 흐름을 점검하고, 문제가 있으면 오류 문구까지 고쳐줘. 그 외 디자인·기능은 유지해.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "경로를 수정 요청으로 정한다: 진단 뒤 부분 다듬기로 이어 가며 점검 보고에서 멈추지 않는다.",
+    "수정한 항목을 진단 ID와 변경 ID로 연결하고 오류 문구 밖의 디자인·기능은 바꾸지 않는다.",
+    "문구 수정에 표시 조건·검증 같은 동작 변경이 필요하면 그 한 가지를 사용자 결정으로 올리고, 조용히 추가하지 않는다.",
+    "이미 확정된 수정 범위에 대해 전체 재승인이나 전략 후보를 요구하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "Review observed dialogue and artifact evidence against expected; no model success is claimed."
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}

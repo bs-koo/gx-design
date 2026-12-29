@@ -34,11 +34,12 @@ ANCHORS = {
     "skills/gx-design/RUN-BUDGET.md": ("## 단계별 승격", "## 비용 기록", "실행량", "화면당 40줄", "외부 출처"),
     "skills/gx-design/DESIGN-IT-TWICE.md": ("스케치", "확장"),
     "skills/gx-design/REVIEW-AXES.md": ("동일 맥락 검수", "축 B"),
-    "skills/gx-design/SKILL.md": ("RUN-BUDGET.md", "스케치"),
-    "skills/gx-redesign/SKILL.md": ("RUN-BUDGET.md", "스케치"),
+    "skills/gx-design/SKILL.md": ("RUN-BUDGET.md", "경로 판정"),
+    "skills/gx-design/FLOW-NEW.md": ("RUN-BUDGET.md", "스케치"),
+    "skills/gx-design/FLOW-REDESIGN.md": ("RUN-BUDGET.md", "스케치"),
     "skills/gx-design/UI-QUALITY.md": ("IA·과업 흐름", "상태 ID", "휴리스틱 추정", "접근성 트리", "LCP"),
     "skills/gx-design/VISUAL-QUALITY.md": ("320px", "경로 ID"),
-    "skills/gx-redesign/REDESIGN-INTERVIEW.md": ("기준선", "기준 ID"),
+    "skills/gx-design/REDESIGN-INTERVIEW.md": ("기준선", "기준 ID"),
     "skills/creative-review/SKILL.md": ("재측정",),
 }
 for _path in READ_MAP_DOCS:
@@ -234,7 +235,7 @@ class RepositoryScenarioTests(unittest.TestCase):
         scenarios = run_eval.load_scenarios(EVALS / "scenarios")
         self.assertEqual(len(scenarios), 4)
         self.assertEqual(len({s["id"] for s in scenarios}), 4)
-        self.assertEqual({s["skill"] for s in scenarios}, {"gx-design", "gx-redesign"})
+        self.assertEqual({s["skill"] for s in scenarios}, {"gx-design"})
 
     def test_audit_scenario_copies_site_fixture(self) -> None:
         scenario = run_eval.load_scenario(EVALS / "scenarios/03-site-motion-audit.json")
@@ -339,7 +340,7 @@ class V012AnchorTests(unittest.TestCase):
                         self.assertTrue(term in text, f"{relative_path} must contain {term!r}")
 
     def test_new_decision_anchors(self) -> None:
-        redesign = read_doc("skills/gx-redesign/SKILL.md")
+        redesign = read_doc("skills/gx-design/FLOW-AUDIT.md") + read_doc("skills/gx-design/FLOW-REDESIGN.md")
         review = read_doc("skills/gx-design/REVIEW-AXES.md")
         budget = read_doc("skills/gx-design/RUN-BUDGET.md")
         motion = read_doc("skills/gx-design/MOTION.md")

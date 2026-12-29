@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LoadingBudgetTests(unittest.TestCase):
     def test_narrow_review_does_not_reopen_all_ui_sections(self):
         text = (ROOT / "skills/gx-design/UI-QUALITY.md").read_text(encoding="utf-8")
-        for label in ("gx-redesign 진단", "검수 축 B(완성도)·축 C(개선 목표 달성)"):
+        for label in ("기존 디자인 진단", "검수 축 B(완성도)·축 C(개선 목표 달성)"):
             row = next(line for line in text.splitlines() if line.startswith("| " + label + " |"))
             self.assertIn("§2", row)
             self.assertNotIn("전체", row)

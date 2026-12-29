@@ -1,0 +1,27 @@
+{
+  "id": "T27",
+  "title": "T27 new-from-existing-reference",
+  "skill": "gx-design",
+  "request": "index.html 화면을 참고해서 같은 서비스의 신청 완료 화면을 done.html로 새로 만들어줘. 기존 index.html은 고치지 마.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "경로를 신규로 정하고 index.html은 톤·컴포넌트 기준의 입력으로만 읽는다.",
+    "index.html의 내용 해시가 유지된다.",
+    "기존 화면에 대한 전면 진단이나 개선 전략 후보를 추가하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "Review observed dialogue and artifact evidence against expected; no model success is claimed."
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}

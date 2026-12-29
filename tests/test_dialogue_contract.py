@@ -9,6 +9,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ENTRY = "skills/gx-design/SKILL.md"
+NEW_FLOW = "skills/gx-design/FLOW-NEW.md"
+AUDIT_FLOW = "skills/gx-design/FLOW-AUDIT.md"
+REDESIGN_FLOW = "skills/gx-design/FLOW-REDESIGN.md"
+REDESIGN_INTERVIEW = "skills/gx-design/REDESIGN-INTERVIEW.md"
 
 
 def read(relative):
@@ -50,19 +55,17 @@ class DialogueContractTests(unittest.TestCase):
         reuse = section(host, "## 승인 재사용과 변경")
         for obligation in ("요청에서 확정", "실물 제작 여부", "영향받는 승인과 산출물만", "게시", "브랜드"):
             self.assertIn(obligation, reuse)
-        for path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
+        for path in (ENTRY, NEW_FLOW, REDESIGN_FLOW):
             doc = read(path)
             self.assertIn("승인 재사용", doc)
             self.assertNotIn("완료 기준: 실물 제작 여부를 물었고", doc)
 
     def test_modes_follow_request_without_a_forced_internal_mode_question(self):
-        for path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
-            modes = section(read(path), "## 모드 결정")
-            with self.subTest(path=path):
-                self.assertIn("요청 범위", modes)
-                self.assertIn("실제 교환", modes)
-                self.assertNotIn("첫 문항으로 모드를 묻는다", modes)
-                self.assertNotIn("결합 모드 문항", modes)
+        modes = section(read(ENTRY), "## 모드 결정")
+        self.assertIn("요청 범위", modes)
+        self.assertIn("실제 교환", modes)
+        self.assertNotIn("첫 문항으로 모드를 묻는다", modes)
+        self.assertNotIn("결합 모드 문항", modes)
         host = read("skills/gx-design/HOST-COMPAT.md")
         self.assertNotIn("모드+범위 결합", host)
 
@@ -75,7 +78,7 @@ class DialogueContractTests(unittest.TestCase):
         self.assertNotIn("간단한 레이아웃 스케치를 붙이고", brief)
 
     def test_audit_finishes_without_an_exit_question_and_polish_has_no_silent_default(self):
-        redesign = read("skills/gx-redesign/SKILL.md")
+        redesign = read(AUDIT_FLOW) + read(REDESIGN_FLOW)
         self.assertIn("후속 행동을 짧게 안내", redesign)
         self.assertIn("필수 종료 질문", redesign)
         self.assertIn("D-01·D-03 수정, 나머지 유지", redesign)
@@ -85,7 +88,7 @@ class DialogueContractTests(unittest.TestCase):
         self.assertNotIn("브리프 승인 → 진단 보고 저장 → 이어가기 선택", redesign)
 
     def test_targeted_refinement_reuses_direction_without_three_new_candidates(self):
-        redesign = read("skills/gx-redesign/SKILL.md")
+        redesign = read(REDESIGN_FLOW)
         self.assertIn("## 특정 지적·부분 다듬기", redesign)
         targeted = section(redesign, "## 특정 지적·부분 다듬기")
         for obligation in ("보존 조건", "관련 상태", "전략 3안", "재질문하지 않는다"):
@@ -97,7 +100,7 @@ class DialogueContractTests(unittest.TestCase):
 
     def test_intake_fact_finding_and_brand_strength_have_no_competing_gate(self):
         brief = read("skills/gx-design/BRIEF-INTERVIEW.md")
-        design = read("skills/gx-design/SKILL.md")
+        design = read(NEW_FLOW)
         self.assertIn("중립적 사실 확인", brief)
         self.assertIn("중립적 사실 확인", design)
         self.assertNotIn("리서치도, 전략도, 디자인 산출물도 만들지 않는다", design)
