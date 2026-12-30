@@ -241,7 +241,7 @@ def encode_captures(data):
     return full
 
 
-def build(manifest, image_dir, output_dir, template_path=TEMPLATE):
+def build(manifest, image_dir, output_dir, template_path=TEMPLATE, view_only=False):
     input_paths = {manifest.resolve(), template_path.resolve()}
     if any((output_dir / name).resolve() in input_paths for name in ("index.html", "full.json")):
         raise ValueError("choose an output folder that will preserve the manifest and template")
@@ -250,6 +250,9 @@ def build(manifest, image_dir, output_dir, template_path=TEMPLATE):
     if template.count(DATA_MARKER) != 1:
         raise ValueError("compare-pick template must contain a single data marker")
     full = encode_captures(data)
+    if view_only:
+        # Said by whoever builds the page, never by the manifest: the page then offers nothing to pick or send.
+        data["viewOnly"] = True
     inline = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     # The title goes in first so that page data can never be mistaken for its marker.
     html = template.replace(TITLE_MARKER, escape(data["title"])).replace(DATA_MARKER, inline)
@@ -274,9 +277,11 @@ def main():
     parser.add_argument("image_dir", type=Path, help="folder containing captures")
     parser.add_argument("output_dir", type=Path, help="review round output folder")
     parser.add_argument("--template", type=Path, default=TEMPLATE, help="custom compare-pick HTML template")
+    parser.add_argument("--view-only", action="store_true",
+                        help="show the comparison without pick buttons, memos or sending")
     args = parser.parse_args()
     try:
-        build(args.manifest, args.image_dir, args.output_dir, args.template)
+        build(args.manifest, args.image_dir, args.output_dir, args.template, args.view_only)
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         parser.error(str(exc))
 

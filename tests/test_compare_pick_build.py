@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,11 +73,11 @@ class BuildTests(unittest.TestCase):
         entry.update(fields)
         return entry
 
-    def run_build(self, manifest):
+    def run_build(self, manifest, **options):
         path = self.root / "items.json"
         path.write_text(json.dumps(manifest), encoding="utf-8")
         output = self.root / "review"
-        self.build.build(path, self.captures, output)
+        self.build.build(path, self.captures, output, **options)
         html = (output / "index.html").read_text(encoding="utf-8")
         embedded = re.search(r'<script type="application/json" id="compare-pick-data">(.*?)</script>', html, re.S)
         full = json.loads((output / "full.json").read_text(encoding="utf-8"))
@@ -151,6 +152,30 @@ class BuildTests(unittest.TestCase):
     def test_repeated_item_id_is_refused(self):
         with self.assertRaisesRegex(ValueError, "duplicate item"):
             self.run_build(self.manifest([self.item(), self.item()]))
+
+    def test_page_asks_for_a_pick_unless_told_otherwise(self):
+        _, data, _ = self.run_build(self.manifest())
+        self.assertNotIn("viewOnly", data)
+
+    def test_view_only_build_marks_the_page_as_having_nothing_to_pick(self):
+        _, data, _ = self.run_build(self.manifest(), view_only=True)
+        self.assertIs(data["viewOnly"], True)
+
+    def test_manifest_cannot_switch_picking_off_by_itself(self):
+        _, data, _ = self.run_build(self.manifest(viewOnly=True))
+        self.assertNotIn("viewOnly", data)
+
+    def test_view_only_flag_is_offered_on_the_command_line(self):
+        output = self.root / "view"
+        result = subprocess.run(
+            [sys.executable, "-B", str(TOOLS / "build.py"), str(TOOLS / "example.json"), str(TOOLS / "example"),
+             str(output), "--view-only"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        html = (output / "index.html").read_text(encoding="utf-8")
+        embedded = re.search(r'<script type="application/json" id="compare-pick-data">(.*?)</script>', html, re.S)
+        self.assertIs(json.loads(embedded.group(1))["viewOnly"], True)
 
 
 if __name__ == "__main__":

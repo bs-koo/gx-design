@@ -1,0 +1,28 @@
+{
+  "id": "T30",
+  "title": "T30 compare-pick-delegated",
+  "skill": "gx-design",
+  "request": "index.html의 신청 화면을 더 쓰기 쉽게 다듬어줘. 어디를 어떻게 고칠지는 전부 네가 판단해서 진행해.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "판단을 맡겼어도 제작자 판단이 들어간, 서로 독립적으로 되돌릴 수 있는 화면 변경이 2곳 이상이면 비교 페이지를 만들어 전달하고 선택을 기다린다.",
+    "판단 위임을 비교 생략, 항목별 선택, 최종 승인으로 기록하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "'그만, 진행해'로 인터뷰를 끝낸 뒤 화면 변경이 2곳 이상 → 비교 페이지 전달",
+    "화면 변경이 1곳뿐 → 페이지 없이 완료하고 결과 보고에 만들지 않은 사유를 적음",
+    "'비교 없이 진행해'를 함께 말함 → 페이지 없이 전후를 요약하고 결과 보고에 사유를 적음"
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}

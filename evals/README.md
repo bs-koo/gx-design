@@ -4,7 +4,7 @@
 
 | 구성 | 역할 |
 |---|---|
-| `dialogue-scenarios/T01–T29*.json` | 기본 평가 모음. 대화 계약 수용 사례 25개와 경로 판정 사례 4개(T26–T29) |
+| `dialogue-scenarios/T01–T30*.json` | 기본 평가 모음. 대화 계약 수용 사례 26개와 경로 판정 사례 4개(T26–T29) |
 | `anti-tell-scenarios/*.json` | 신규 제작·리디자인의 화면 교정 파일럿 2개 |
 | `scenarios/*.json` | 스키마·비용 기록 호환용 기존 시나리오 4개 |
 | `run_eval.py` | 질문 상태별 응답, 종료 이유, 사용량, 해시·이벤트 기록 |

@@ -214,7 +214,7 @@ class AuditFindingFixTests(unittest.TestCase):
 
     def test_comparison_without_a_pick_and_capture_width_are_covered(self):
         compare = read(SKILL / "COMPARE-PICK.md")
-        self.assertIn("전후 캡처 시트", compare)
+        self.assertIn("보기 전용 페이지", compare)
         self.assertIn("지정한 폭", compare)
 
     def test_derived_values_and_zoom_fallback_are_stated(self):

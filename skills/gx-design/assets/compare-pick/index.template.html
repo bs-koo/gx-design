@@ -83,7 +83,7 @@ button.primary { font-weight: 650; }
 #saved[data-tone="attention"] { color: var(--text); font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .intro { padding-block: 36px 24px; }
-h1, h2 { margin: 0; line-height: 1.3; }
+h1, h2, h3 { margin: 0; line-height: 1.3; }
 h1 { margin-block-end: 8px; font-size: clamp(1.75rem, 3vw, 2.25rem); }
 h2 { font-size: 1.25rem; }
 h2 small { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
@@ -111,6 +111,8 @@ h2 small { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; f
   box-shadow: inset 0 0 0 3px var(--selected);
 }
 .pick .name { font-weight: 650; }
+/* On a view-only page the option is named, not offered: a plain heading where the button would be. */
+.option > h3 { align-self: center; font-size: 1rem; font-weight: 650; }
 .pick .state { font-size: .875rem; }
 .about { margin: 0; font-size: .9375rem; }
 figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; margin: 0; }
@@ -285,6 +287,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     language: 'ko',
     skip: '비교 항목으로 건너뛰기',
     intro: '항목마다 마음에 드는 안을 고르세요. 더 고칠 점은 메모에 적어 주세요. 그림을 누르면 크게 보면서 안을 바꿔 볼 수 있습니다.',
+    introView: '바뀐 곳을 항목마다 나란히 놓았습니다. 그림을 누르면 크게 보면서 안을 바꿔 볼 수 있습니다.',
     copy: '선택 결과 복사',
     submit: '선택 보내기',
     results: '선택 결과',
@@ -305,6 +308,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     memoHint: '더 고칠 점이 있으면 적어 주세요',
     memoLeft: (count) => count + '자 남음',
     count: (total, selected) => total + '개 중 ' + selected + '개 선택',
+    viewCount: (total) => '비교 ' + total + '개',
     where: (screen) => '적용 화면: ' + screen,
     zoomLabel: (name) => name + ' 그림 크게 보기',
     itemTitle: (number, title) => number + '. ' + title,
@@ -313,6 +317,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     resultLine: (number, id, title, option, memo) =>
       number + '. [' + id + '] ' + title + ' / 선택: ' +
       (option ? option.label + ' [' + option.id + ']' : '선택 안 함') + (memo ? ' / 메모: ' + memo : ''),
+    viewOnly: '보기 전용입니다. 이 페이지에서는 선택을 받지 않습니다.',
     localIdle: '다 고른 뒤 [선택 결과 복사]를 눌러 채팅에 붙여 넣어 주세요.',
     localSaved: '이 브라우저에 임시로 보관했습니다. 다 고르면 [선택 결과 복사]를 눌러 채팅에 붙여 넣어 주세요.',
     localError: '이 브라우저에는 보관되지 않습니다. 창을 닫기 전에 [선택 결과 복사]로 채팅에 보내 주세요.',
@@ -355,6 +360,8 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   const $ = (id) => document.getElementById(id);
   const data = JSON.parse($('compare-pick-data').textContent);
   const items = new Map(data.items.map((item) => [item.id, item]));
+  // A view-only page shows the comparison and takes no answer: nothing is picked, kept or sent.
+  const viewOnly = data.viewOnly === true;
   const storageKey = 'gx-design:compare-pick:' + data.roundId;
   const serverMode = /^\/review\/[a-zA-Z0-9_-]+\/(?:index\.html)?$/.test(location.pathname);
   const sectionViews = new Map();
@@ -365,8 +372,8 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   const writing = new Set();
   const failed = new Set();
   const timers = new Map();
-  let choices = readStorage() || new Map();
-  let waitingForClaude = !serverMode && Boolean(window.claude?.use);
+  let choices = (!viewOnly && readStorage()) || new Map();
+  let waitingForClaude = !viewOnly && !serverMode && Boolean(window.claude?.use);
   let connectTimer;
   let collection;
   let submitted = '';
@@ -464,14 +471,16 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
         id: 'about-' + index + '-' + optionIndex,
         textContent: option.description,
       });
-      const pick = button('', { className: 'pick' });
-      pick.dataset.pick = option.id;
-      pick.setAttribute('aria-describedby', about.id);
-      const mark = element('span', { className: 'mark' });
-      mark.setAttribute('aria-hidden', 'true');
+      const pick = viewOnly ? element('h3', { textContent: option.label }) : button('', { className: 'pick' });
       const pickState = element('span', { className: 'state' });
-      pick.append(mark, element('span', { className: 'name', textContent: option.label }), pickState);
-      pick.addEventListener('click', () => togglePick(item.id, option.id));
+      if (!viewOnly) {
+        pick.dataset.pick = option.id;
+        pick.setAttribute('aria-describedby', about.id);
+        const mark = element('span', { className: 'mark' });
+        mark.setAttribute('aria-hidden', 'true');
+        pick.append(mark, element('span', { className: 'name', textContent: option.label }), pickState);
+        pick.addEventListener('click', () => togglePick(item.id, option.id));
+      }
       column.append(pick, about);
       for (const [imageId, caption] of positions) {
         const figure = element('figure');
@@ -511,14 +520,16 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     memo.addEventListener('change', flushWrites);
     const memoRow = element('div', { className: 'memo' });
     memoRow.append(element('label', { htmlFor: memo.id, textContent: ui.memo }), memo, left);
-    section.append(heading, element('p', { className: 'where', textContent: ui.where(item.screen) }), columns, memoRow);
+    section.append(heading, element('p', { className: 'where', textContent: ui.where(item.screen) }), columns);
     $('list').append(section);
-    sectionViews.set(item.id, { optionViews, memo, left });
-
     const link = element('a', { href: '#' + section.id });
-    const picked = element('strong');
-    link.append(element('span', { textContent: title }), picked);
+    link.append(element('span', { textContent: title }));
     $('nav').append(link);
+    if (viewOnly) return;
+    section.append(memoRow);
+    sectionViews.set(item.id, { optionViews, memo, left });
+    const picked = element('strong');
+    link.append(picked);
     navChoices.set(item.id, picked);
   }
 
@@ -545,7 +556,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
       picked.textContent = label || ui.unpicked;
       picked.classList.toggle('none', !label);
     }
-    $('count').textContent = ui.count(items.size, count);
+    $('count').textContent = viewOnly ? ui.viewCount(items.size) : ui.count(items.size, count);
     if (viewer) drawViewer();
   }
 
@@ -832,8 +843,13 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   }
   data.items.forEach(renderItem);
   paint();
-  $('submit').hidden = !serverMode;
-  say(serverMode ? 'serverIdle' : 'localIdle');
+  $('submit').hidden = viewOnly || !serverMode;
+  if (viewOnly) {
+    document.querySelector('[data-copy="intro"]').textContent = ui.introView;
+    $('copy').hidden = true;
+    $('vpick').hidden = true;
+  }
+  say(viewOnly ? 'viewOnly' : serverMode ? 'serverIdle' : 'localIdle');
   $('copy').addEventListener('click', copyChoices);
   $('submit').addEventListener('click', submitChoices);
   $('vclose').addEventListener('click', () => $('view').close());
@@ -859,7 +875,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
     flipOption(event.key === 'ArrowLeft' ? -1 : 1);
   });
   addEventListener('storage', (event) => {
-    if (collection || (event.key !== storageKey && event.key !== null)) return;
+    if (viewOnly || collection || (event.key !== storageKey && event.key !== null)) return;
     choices = readStorage() || choices;
     paint();
     if (serverMode && submitted !== JSON.stringify(selectedData())) {

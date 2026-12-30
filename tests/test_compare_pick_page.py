@@ -61,6 +61,14 @@ class BrowserTests(unittest.TestCase):
         checked = run_tool("check.py", self.root / "review")
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_view_only_page_shows_the_comparison_and_offers_nothing_to_pick(self):
+        built = run_tool("build.py", TOOLS / "example.json", TOOLS / "example", self.root / "view", "--view-only")
+        self.assertEqual(built.returncode, 0, built.stderr)
+        checked = run_tool("check.py", self.root / "view")
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertIn('"mode": "view"', checked.stdout)
+        self.assertNotIn("local_submission", checked.stdout)
+
     def test_capture_has_the_requested_size_at_the_requested_scale(self):
         shot = self.root / "shot.png"
         result = run_tool("capture.py", self.serve_page(), shot, "--width", 800, "--height", 500, "--scale", 1.5)
