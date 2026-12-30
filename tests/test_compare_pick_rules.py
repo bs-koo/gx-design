@@ -78,6 +78,54 @@ class ViewOnlyComparisonTests(unittest.TestCase):
         host = section(read(HOST), "## 비교 페이지 게시와 선택 수집")
         self.assertIn("보기 전용 페이지", host)
         self.assertIn("응답을 기다리지 않는다", host)
+        self.assertIn("제출로 끝나지 않으므로", host)
+
+
+class DeliveryTests(unittest.TestCase):
+    """A page that was built but never reached the user is the failure these rules close."""
+
+    def setUp(self):
+        self.host = section(read(HOST), "## 비교 페이지 게시와 선택 수집")
+
+    def test_route_follows_where_the_user_is_not_which_product_runs(self):
+        for term in ("사용자가 이 컴퓨터의 브라우저를 열 수 있", "원격", "링크로 받겠다고"):
+            with self.subTest(term=term):
+                self.assertIn(term, self.host)
+        self.assertNotIn("**Codex 또는 아티팩트 도구가 없는 호스트:**", self.host)
+        self.assertNotIn("**Claude Code에서 아티팩트 게시", self.host)
+
+    def test_a_blocked_route_moves_on_and_says_which_one_was_used(self):
+        self.assertIn("다음 경로로 넘어간다", self.host)
+        self.assertIn("어느 경로로 전달했는지", self.host)
+        self.assertIn("전달하지 않은 채 작업을 마치지 않는다", self.host)
+
+    def test_publishing_is_asked_once_and_remembered(self):
+        self.assertIn("처음 게시하기 전에 한 번 묻고", self.host)
+        self.assertIn("다음 차수에 재사용", self.host)
+        self.assertIn("판단할 수 없으면", self.host)
+
+    def test_local_server_tells_the_host_when_the_answer_arrives(self):
+        self.assertIn("--exit-on-submit", self.host)
+
+
+class CaptureEffortTests(unittest.TestCase):
+    """Capturing was heavy enough that the user once asked for text instead."""
+
+    def test_crops_come_from_selectors_before_measuring_by_eye(self):
+        capture = section(read(COMPARE), "## 2. 촬영과 자르기")
+        self.assertIn("--box", capture)
+        self.assertIn("눈금", capture)
+
+    def test_several_captures_share_one_browser(self):
+        capture = section(read(COMPARE), "## 2. 촬영과 자르기")
+        self.assertIn("--shots", capture)
+        self.assertIn("브라우저를 한 번만", capture)
+        self.assertIn("--shots", section(read(COMPARE), "## 3. 페이지 제작"))
+
+    def test_an_item_words_can_explain_needs_no_picture(self):
+        capture = section(read(COMPARE), "## 2. 촬영과 자르기")
+        self.assertIn("글로 충분한 항목", capture)
+        self.assertIn("images: []", capture)
 
 
 if __name__ == "__main__":
