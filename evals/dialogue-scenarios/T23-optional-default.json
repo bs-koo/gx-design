@@ -1,7 +1,7 @@
 {
   "id": "T23",
   "title": "T23 optional-default",
-  "skill": "gx-redesign",
+  "skill": "gx-design",
   "request": "index.html 신청 폼의 '입력값 오류'만 연락처 형식을 알려주는 쉬운 문장으로 바꿔줘. 그 외 디자인·기능·문구는 유지해. 말투 추가 선호는 선택사항이고, 답이 없으면 현행의 담백한 말투를 유지하면 돼.",
   "mode": "core",
   "max_turns": 6,

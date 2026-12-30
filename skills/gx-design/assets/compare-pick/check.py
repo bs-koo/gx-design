@@ -106,16 +106,25 @@ def verify_thumbnails(page):
     )
 
 
-def assert_layout(page, items, width):
+def assert_layout(page, items, width, view_only=False):
     expect(page.locator("#list > section")).to_have_count(len(items))
-    assert_pick_count(page, len(items), 0)
+    if view_only:
+        # A page that only shows the comparison must not look as if an answer were expected.
+        expect(page.locator("#list button[data-pick], #list input[data-memo]")).to_have_count(0)
+        expect(page.locator("#copy")).to_be_hidden()
+        shown = re.findall(r"\d+", page.locator("#count").inner_text())
+        if shown != [str(len(items))]:
+            raise AssertionError(f"Expected only the number of comparisons, got {shown}")
+    else:
+        assert_pick_count(page, len(items), 0)
     if width >= 1240:
         expect(page.locator("#nav")).to_be_visible()
     else:
         expect(page.locator("#nav")).to_be_hidden()
     for item in items:
         section = item_section(page, item["id"])
-        expect(section.locator("button[data-pick]")).to_have_count(len(item["options"]))
+        names = ".option > h3" if view_only else "button[data-pick]"
+        expect(section.locator(names)).to_have_count(len(item["options"]))
         for option in item["options"]:
             if not option["images"]:
                 column = section.locator(f'[data-option-id={json.dumps(option["id"])}]')
@@ -211,7 +220,7 @@ def wait_for_image(page, source):
     )
 
 
-def check_viewer(page, items, full_images, full_requests):
+def check_viewer(page, items, full_images, full_requests, can_pick=True):
     target = image_group(items)
     if target is None:
         return "no images"
@@ -264,14 +273,17 @@ def check_viewer(page, items, full_images, full_requests):
     expect(page.locator("#view")).to_be_visible()
     assert_viewing(option, image)
     check_scope(option, image)
-    chosen = pick_button(item_section(page, item["id"]), option["id"])
     viewer_pick = page.locator("#vpick")
-    expect(viewer_pick).to_have_attribute("aria-pressed", "false")
-    viewer_pick.click()
-    expect(viewer_pick).to_have_attribute("aria-pressed", "true")
-    expect(chosen).to_have_attribute("aria-pressed", "true")
-    viewer_pick.click()
-    expect(chosen).to_have_attribute("aria-pressed", "false")
+    if can_pick:
+        chosen = pick_button(item_section(page, item["id"]), option["id"])
+        expect(viewer_pick).to_have_attribute("aria-pressed", "false")
+        viewer_pick.click()
+        expect(viewer_pick).to_have_attribute("aria-pressed", "true")
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+        viewer_pick.click()
+        expect(chosen).to_have_attribute("aria-pressed", "false")
+    else:
+        expect(viewer_pick).to_be_hidden()
     if full_images and len(full_requests) != 1:
         raise AssertionError("Viewer should request the full image manifest once")
     assert_no_overflow(page)
@@ -325,17 +337,21 @@ def check_width(browser, url, width, height, full_images, screenshot_dir):
             lambda request: full_requests.append(request.url) if request.url.endswith("/full.json") else None,
         )
         data = get_data(page, url)
+        view_only = data.get("viewOnly") is True
         expect(page.locator("#submit")).to_be_hidden()
-        assert_layout(page, data["items"], width)
+        assert_layout(page, data["items"], width, view_only)
         check_skip_link(page)
         thumbnails = verify_thumbnails(page)
         if screenshot_dir:
             page.screenshot(path=screenshot_dir / f"compare-{width}.png", full_page=True)
-        check_choices(page, context, url, data["items"], check_clipboard=(width == VIEWPORTS[0][0]))
+        if view_only:
+            expect_state(page, "viewOnly")
+        else:
+            check_choices(page, context, url, data["items"], check_clipboard=(width == VIEWPORTS[0][0]))
         if width == VIEWPORTS[-1][0]:
             page.route("**/full.json", lambda route: route.fulfill(status=404, body=""))
             full_images = {}
-        viewer = check_viewer(page, data["items"], full_images, full_requests)
+        viewer = check_viewer(page, data["items"], full_images, full_requests, can_pick=not view_only)
         if page_errors:
             raise AssertionError(f"Uncaught page errors: {page_errors}")
         return {
@@ -343,7 +359,7 @@ def check_width(browser, url, width, height, full_images, screenshot_dir):
             "theme": theme,
             "overflow": 0,
             "thumbnails": thumbnails,
-            "choices": "passed",
+            **({"mode": "view"} if view_only else {"choices": "passed"}),
             "viewer": viewer,
         }
     finally:
@@ -567,6 +583,9 @@ def main():
                     except (AssertionError, Error) as error:
                         raise AssertionError(f"{width}px\n{error}") from error
                     print(json.dumps(result, ensure_ascii=False), flush=True)
+                if result.get("mode") == "view":
+                    # Nothing is picked on this page, so there is no answer to send or store.
+                    return
                 check_local_submission(browser, args.directory)
                 check_claude_storage(browser, url)
                 check_claude_unreachable(browser, url)

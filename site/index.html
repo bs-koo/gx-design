@@ -380,7 +380,7 @@
         <article class="workflow-item" aria-labelledby="redesign-heading">
           <h3 id="redesign-heading">기존 디자인을 개선할 때</h3>
           <p>현재 결과물에서 문제를 확인하고, 유지할 자산과 합의한 수정 범위 안에서 개선합니다.</p>
-          <dl class="command-pair"><dt>Claude Code</dt><dd><code>/gx-design:gx-redesign</code></dd><dt>Codex</dt><dd><code>$gx-redesign</code></dd></dl>
+          <dl class="command-pair"><dt>Claude Code</dt><dd><code>/gx-design:gx-design</code></dd><dt>Codex</dt><dd><code>$gx-design</code></dd></dl>
           <blockquote class="request-example"><span>이렇게 요청하세요</span>이 인증조회 화면을 개선해줘. 밝은 바탕에서 조회 조건과 진행 목록이 구분되도록 정리하고 싶어. 기존 조회 기능과 신청 정보는 유지해줘.</blockquote>
           <p class="workflow-result"><strong>이어지는 작업</strong> 기존 화면 진단 → 수정 범위 확인 → 개선 → 변경 전후 검수</p>
         </article>
@@ -410,14 +410,14 @@
           <div class="code-block"><p class="code-label">Claude Code에서 차례로 실행</p><pre class="code-lines"><code data-host="claude">/plugin marketplace add bs-koo/gx-design
 /plugin install gx-design@gx-design</code></pre></div>
           <div class="install-actions"><button class="copy-button" type="button" data-copy="claude" hidden><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M3 11H2V2h9v1" stroke="currentColor" stroke-width="1.2"/></svg><span>설치 명령 복사</span></button><p id="copy-status-claude" class="copy-status" role="status" aria-live="polite" aria-atomic="true"></p></div>
-          <p class="host-instruction">설치 후 Claude Code를 재시작하고,<br><code>/gx-design:gx-design</code> 또는 <code>/gx-design:gx-redesign</code> 뒤에 요청을 적으세요.</p>
+          <p class="host-instruction">설치 후 Claude Code를 재시작하고,<br><code>/gx-design:gx-design</code> 뒤에 요청을 적으세요.</p>
         </section>
         <section id="install-codex" class="install-panel" aria-labelledby="install-codex-heading" data-install-panel="codex">
           <h3 id="install-codex-heading">Codex에 설치</h3>
           <div class="code-block"><p class="code-label">터미널에서 차례로 실행</p><pre class="code-lines"><code data-host="codex">codex plugin marketplace add bs-koo/gx-design
 codex plugin add gx-design@gx-design</code></pre></div>
           <div class="install-actions"><button class="copy-button" type="button" data-copy="codex" hidden><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M3 11H2V2h9v1" stroke="currentColor" stroke-width="1.2"/></svg><span>설치 명령 복사</span></button><p id="copy-status-codex" class="copy-status" role="status" aria-live="polite" aria-atomic="true"></p></div>
-          <p class="host-instruction">설치 후 새 Codex 대화에서<br><code>$gx-design</code> 또는 <code>$gx-redesign</code> 뒤에 요청을 적으세요.</p>
+          <p class="host-instruction">설치 후 새 Codex 대화에서<br><code>$gx-design</code> 뒤에 요청을 적으세요.</p>
         </section>
         <p class="copy-help" id="copy-help">복사가 되지 않으면 위 명령을 직접 선택해 복사하세요. 자동 복사는 HTTPS와 클립보드 권한이 필요할 수 있습니다.</p>
         <noscript><p class="no-script">사용하는 도구의 설치 명령을 직접 선택해 복사하세요.</p></noscript>

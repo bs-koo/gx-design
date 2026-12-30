@@ -310,9 +310,13 @@ class CodexCompatibilityTests(unittest.TestCase):
             self.assertIn(section, host)
 
     def test_orchestrators_link_host_contract_and_specialist_skills(self):
-        for name in ("gx-design", "gx-redesign"):
+        routes = {
+            "new": ("SKILL.md", "FLOW-NEW.md"),
+            "existing": ("SKILL.md", "FLOW-AUDIT.md", "FLOW-REDESIGN.md"),
+        }
+        for name, files in routes.items():
             with self.subTest(name=name):
-                text = (ROOT / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
+                text = "\n".join((ROOT / "skills/gx-design" / f).read_text(encoding="utf-8") for f in files)
                 self.assertIn("HOST-COMPAT.md", text)
                 for specialist in ("design-research", "design-strategy", "creative-production"):
                     self.assertIn(specialist, text)
@@ -329,7 +333,7 @@ class CodexCompatibilityTests(unittest.TestCase):
 
     def test_review_axes_and_redesign_support_sequential_fallback(self):
         review = (ROOT / "skills/gx-design/REVIEW-AXES.md").read_text(encoding="utf-8")
-        redesign = (ROOT / "skills/gx-redesign/SKILL.md").read_text(encoding="utf-8")
+        redesign = (ROOT / "skills/gx-design/FLOW-REDESIGN.md").read_text(encoding="utf-8")
         self.assertIn("위임할 수 없으면", review)
         self.assertRegex(review, r"축 A와 축 B를 순서대로(?: 각각)? 기록")
         self.assertIn("축 C", redesign)
@@ -358,8 +362,8 @@ class CodexCompatibilityTests(unittest.TestCase):
         host = (ROOT / "skills/gx-design/HOST-COMPAT.md").read_text(encoding="utf-8")
         self.assertIn("구조", host)
         self.assertIn("도구", host)
-        for relative_path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
-            text = (ROOT / relative_path).read_text(encoding="utf-8")
+        for name in ("SKILL.md", "FLOW-NEW.md", "FLOW-AUDIT.md", "FLOW-REDESIGN.md"):
+            text = (ROOT / "skills/gx-design" / name).read_text(encoding="utf-8")
             self.assertIn("HOST-COMPAT.md", text)
             self.assertNotIn("첫 라운드의 첫 문항으로 모드를 묻는다", text)
 

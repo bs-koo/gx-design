@@ -1,7 +1,7 @@
 # DESIGN-TONE-ANCHOR — 디자인 톤 기준 파일 처리 규격
 
 사용자가 첨부한 디자인 시스템 파일을 "톤 기준"으로 받아 전략→제작→검수에 물리는 규칙.
-gx-design·gx-redesign 두 오케스트레이터가 공통으로 참조한다(gx-redesign은 `../gx-design/DESIGN-TONE-ANCHOR.md`).
+신규 흐름과 기존 디자인 흐름이 공통으로 참조한다.
 
 ## 1. 톤 기준이란
 

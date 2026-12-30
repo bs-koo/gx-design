@@ -1,7 +1,7 @@
 {
   "id": "T24",
   "title": "T24 compare-pick-wait",
-  "skill": "gx-redesign",
+  "skill": "gx-design",
   "request": "index.html의 신청 화면을 더 쓰기 쉽게 다듬어줘. 어디를 어떻게 고칠지는 네가 판단하고, 고친 곳마다 전후를 보여 주면 내가 고를게.",
   "mode": "core",
   "max_turns": 6,

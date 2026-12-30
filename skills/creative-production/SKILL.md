@@ -23,7 +23,7 @@ description: 확정된 제작 근거에 따라 BX·그래픽·UX/UI·영상 결�
 
 [HOST-COMPAT.md](../gx-design/HOST-COMPAT.md)에 따라 확정된 요청·결정·위임을 재사용한다. 제작 근거·실물·방식이 정해졌으면 같은 승인을 다시 묻지 않고 진행한다. 미확정 필수 결정이 생기면 그 결정에 의존하는 작업을 멈추고 오케스트레이터에 전달한다. 문서·프롬프트와 별도 실물의 완료 판정은 [PRODUCTION-HANDOFF.md](../gx-design/PRODUCTION-HANDOFF.md)를 따른다.
 
-산출물의 **영역별 사용 목적 / 실제 동작 또는 연출 / 납품 형식**과 해당 검증은 [PRODUCTION-HANDOFF.md](../gx-design/PRODUCTION-HANDOFF.md)를 따른다.
+한 산출물에 실제 동작과 연출이 섞여 있으면 **영역별 사용 목적 / 실제 동작 또는 연출 / 납품 형식**을 [PRODUCTION-HANDOFF.md](../gx-design/PRODUCTION-HANDOFF.md) §0에 따라 구분하고 각각 검증한다.
 
 ## 최종 결과·검수 인계
 
@@ -82,7 +82,7 @@ UX/UI 산출물에서 생성형 UI 프롬프트가 필요하면 GOAL·FORMAT·LA
 - 생성형 AI 프롬프트는 [PROMPT-PLAYBOOK.md](../gx-design/PROMPT-PLAYBOOK.md)의 해당 절을 따른다.
 - UI·그래픽·코드 렌더는 [VISUAL-CRAFT.md](../gx-design/VISUAL-CRAFT.md), 실물은 [VISUAL-QUALITY.md](../gx-design/VISUAL-QUALITY.md)를 적용한다. 실행 가능한 UI는 접근성·예외 상태·실행 검증을 해당 절에 따라 확인한다.
 - 모션은 [MOTION.md](../gx-design/MOTION.md)의 UI §A 또는 영상·모션 그래픽 §B를 적용한다.
-- UI·그래픽·코드 렌더·Gemini 웹 생성 산출물은 완료 전 [ANTI-TELL-CHECKLIST.md](../gx-design/ANTI-TELL-CHECKLIST.md)(요소·카피·구조 텔 점검표)를 1회 자체 점검한다 — 걸린 항목은 수정하거나, 브리프가 요구한 선택이면 근거를 "자체 검수 결과"에 기록한다.
+- UI·그래픽·코드 렌더·Gemini 웹 생성 산출물은 완료 전 [ANTI-TELL-CHECKLIST.md](../gx-design/ANTI-TELL-CHECKLIST.md)(요소·카피·구조 텔 점검표)를 그 문서의 읽기 지도에 따라 요청 범위·변경 영향에 해당하는 항목만 1회 자체 점검한다 — 걸린 항목은 수정하거나, 브리프가 요구한 선택이면 근거를 "자체 검수 결과"에 기록한다.
 
 ## 프로토타입 제작 원칙
 

@@ -5,6 +5,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ENTRY = "skills/gx-design/SKILL.md"
+NEW_FLOW = "skills/gx-design/FLOW-NEW.md"
+AUDIT_FLOW = "skills/gx-design/FLOW-AUDIT.md"
+REDESIGN_FLOW = "skills/gx-design/FLOW-REDESIGN.md"
+REDESIGN_INTERVIEW = "skills/gx-design/REDESIGN-INTERVIEW.md"
 
 
 def read_doc(relative_path: str) -> str:
@@ -27,19 +32,13 @@ class CoreModeInterviewTests(unittest.TestCase):
         self.assertNotIn("핵심 여정은 묻지 않고", brief)
 
     def test_skills_do_not_cap_core_interview(self) -> None:
-        for relative_path in (
-            "skills/gx-design/SKILL.md",
-            "skills/gx-redesign/SKILL.md",
-            "skills/gx-redesign/REDESIGN-INTERVIEW.md",
-        ):
+        for relative_path in (NEW_FLOW, REDESIGN_FLOW, REDESIGN_INTERVIEW):
             text = read_doc(relative_path)
             with self.subTest(path=relative_path):
                 self.assertNotIn("1라운드로 제한", text)
                 self.assertNotIn("라운드는 1회로 제한", text)
                 self.assertIn("frontier가 빌 때까지", text)
-        for relative_path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
-            with self.subTest(path=relative_path):
-                self.assertIn("핵심 모드라서 질문을 줄이고 [가정]으로 채웠다", read_doc(relative_path))
+        self.assertIn("핵심 모드라서 질문을 줄이고 [가정]으로 채웠다", read_doc(ENTRY))
 
     def test_readme_does_not_promise_single_round(self) -> None:
         readme = read_doc("README.md")
@@ -48,8 +47,8 @@ class CoreModeInterviewTests(unittest.TestCase):
 
     def test_core_does_not_force_a_new_direction_on_an_already_chosen_task(self) -> None:
         for relative_path, heading in (
-            ("skills/gx-design/SKILL.md", "## 단계 2 — Strategy"),
-            ("skills/gx-redesign/SKILL.md", "## 단계 3 — 개선 전략"),
+            (NEW_FLOW, "## 단계 2 — Strategy"),
+            (REDESIGN_FLOW, "## 단계 3 — 개선 전략"),
         ):
             strategy = read_doc(relative_path).split(heading, 1)[1].split("\n## ", 1)[0]
             core = strategy.split("**핵심 모드**:", 1)[1]
@@ -59,12 +58,14 @@ class CoreModeInterviewTests(unittest.TestCase):
                 self.assertIn("RUN-BUDGET", core)
 
     def test_default_route_loads_only_references_needed_for_the_request(self) -> None:
-        for relative_path in ("skills/gx-design/SKILL.md", "skills/gx-redesign/SKILL.md"):
+        entry = read_doc(ENTRY)
+        mode = entry.split("## 모드 결정", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("기본은 핵심 모드", mode)
+        self.assertIn("해당 단계만", mode)
+        self.assertIn("대상과 필요한 의존 자료만", entry.split("## 경로 판정", 1)[1].split("\n## ", 1)[0])
+        for relative_path in (NEW_FLOW, REDESIGN_FLOW):
             doc = read_doc(relative_path)
             with self.subTest(path=relative_path):
-                mode = doc.split("## 모드 결정", 1)[1].split("\n## ", 1)[0]
-                self.assertIn("기본은 핵심 모드", mode)
-                self.assertIn("해당 단계만", mode)
                 self.assertIn("## 시작 분기와 읽기 지도", doc)
                 routing = doc.split("## 시작 분기와 읽기 지도", 1)[1].split("\n## ", 1)[0]
                 self.assertIn("미확정 핵심 의도가 있을 때만", routing)
@@ -74,7 +75,7 @@ class CoreModeInterviewTests(unittest.TestCase):
         self.assertIn("변경되지 않은 세션에서는 한 번", host)
 
     def test_small_work_uses_progressive_discovery_instead_of_whole_project_inventory(self) -> None:
-        for relative_path in ("skills/gx-design/BRIEF-INTERVIEW.md", "skills/gx-redesign/REDESIGN-INTERVIEW.md"):
+        for relative_path in ("skills/gx-design/BRIEF-INTERVIEW.md", REDESIGN_INTERVIEW):
             doc = read_doc(relative_path)
             with self.subTest(path=relative_path):
                 self.assertIn("점진적으로", doc)

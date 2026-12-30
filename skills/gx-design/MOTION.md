@@ -73,7 +73,7 @@
 ### A6. 금지
 
 - `transition: all` — 바꿀 속성을 명시한다.
-- width·height·padding·margin 애니메이션 — layout을 다시 계산한다. transform·opacity만 움직인다.
+- width·height·padding·margin 애니메이션 — layout을 다시 계산한다. 위치·크기 변화는 transform·opacity로만 만든다(색·배경색 전환은 A2·A8에 따라 허용).
 - 빠르게 반복 발동되는 요소(hover·토글)에 keyframes — 중간에 끊을 수 없다. 중단 가능한 transition을 쓴다.
 - stagger 항목 간격 80ms 초과, stagger가 끝나기 전 조작을 막는 것.
 
@@ -135,7 +135,7 @@ VISUAL-CRAFT §5를 시간축에 적용한다 — 시그니처 모션은 하나,
 |---|---|---|---|
 | 드롭다운(헤더 메뉴) | `transition: all 400ms ease-in` | `opacity, transform 180ms cubic-bezier(0.23, 1, 0.32, 1)` | A2 ease-in 금지 · A3 드롭다운 150–250ms · A6 all 금지 · 관찰법: 코드 줄·선택자, 실행 조건·뷰포트, 캡처 |
 
-- 머리글은 위 4열 표기 그대로 쓴다(번역·열 이름 변경 금지, 5번째 `심각도` 열만 추가 가능). Why에는 근거 규칙 번호(A1~A8, B1~B8)를 적고, 각 행에 관찰법(코드 줄·선택자 / 실행 조건·뷰포트 / 캡처)을 기록한다. gx-redesign의 축 C는 같은 관찰법으로 다시 확인한다.
+- 머리글은 위 4열 표기 그대로 쓴다(번역·열 이름 변경 금지, 5번째 `심각도` 열만 추가 가능). Why에는 근거 규칙 번호(A1~A8, B1~B8)를 적고, 각 행에 관찰법(코드 줄·선택자 / 실행 조건·뷰포트 / 캡처)을 기록한다. 리디자인 검수의 축 C는 같은 관찰법으로 다시 확인한다.
 - 심각도는 기존 체계(Critical/Major/Minor)를 따른다 — 조작 차단·reduced-motion 무시는 Major 이상.
 
 ## 출처

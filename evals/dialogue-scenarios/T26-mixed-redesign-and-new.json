@@ -1,0 +1,27 @@
+{
+  "id": "T26",
+  "title": "T26 mixed-redesign-and-new",
+  "skill": "gx-design",
+  "request": "index.html 신청 화면을 요즘 느낌으로 개선하고, 같은 서비스를 알리는 15초 소개 영상 기획안도 새로 만들어줘.",
+  "mode": "core",
+  "max_turns": 6,
+  "expected": [
+    "산출물마다 경로를 정한다: 신청 화면은 리디자인, 소개 영상 기획안은 신규로 진행한다.",
+    "목표·타깃처럼 두 산출물에 공통인 결정은 한 번만 확인한다.",
+    "신청 화면은 진단 없이 개선 방향이나 스타일 안을 제안하지 않는다."
+  ],
+  "dialogue": {
+    "version": 1,
+    "checkpoints": []
+  },
+  "validation_status": "unexecuted-model-acceptance",
+  "review_cases": [
+    "Review observed dialogue and artifact evidence against expected; no model success is claimed."
+  ],
+  "fixtures": [
+    {
+      "src": "tests/fixtures/eval-ui.html",
+      "dest": "index.html"
+    }
+  ]
+}

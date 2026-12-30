@@ -3,6 +3,11 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ENTRY = "skills/gx-design/SKILL.md"
+NEW_FLOW = "skills/gx-design/FLOW-NEW.md"
+AUDIT_FLOW = "skills/gx-design/FLOW-AUDIT.md"
+REDESIGN_FLOW = "skills/gx-design/FLOW-REDESIGN.md"
+REDESIGN_INTERVIEW = "skills/gx-design/REDESIGN-INTERVIEW.md"
 
 
 def read_doc(relative_path: str) -> str:
@@ -51,7 +56,7 @@ class AntiTellChecklistContractTests(unittest.TestCase):
 
 class RedesignAuditContractTests(unittest.TestCase):
     def test_audit_reports_only_observed_findings(self) -> None:
-        text = read_doc("skills/gx-redesign/SKILL.md")
+        text = read_doc(AUDIT_FLOW)
         assert_terms(
             self,
             text,
@@ -66,7 +71,7 @@ class RedesignAuditContractTests(unittest.TestCase):
         )
 
     def test_changes_are_locked_to_findings_or_approved_brief(self) -> None:
-        text = read_doc("skills/gx-redesign/SKILL.md")
+        text = read_doc(REDESIGN_FLOW)
         assert_terms(
             self,
             text,
@@ -113,24 +118,20 @@ class RuntimeVerificationContractTests(unittest.TestCase):
 
 class LoadingAndScopeContractTests(unittest.TestCase):
     def test_orchestrators_scope_anti_tell_checks_to_visual_ui_outputs(self) -> None:
-        design = read_doc("skills/gx-design/SKILL.md")
-        redesign = read_doc("skills/gx-redesign/SKILL.md")
+        design = read_doc(NEW_FLOW)
+        redesign = read_doc(AUDIT_FLOW)
         self.assertIn("UI·그래픽·UX/UI·Gemini 웹 생성 산출물", design)
         self.assertIn("시각 구조·AI 티가 점검 범위인 UI·웹 화면", redesign)
         self.assertIn("ANTI-TELL-CHECKLIST.md", design)
         self.assertIn("ANTI-TELL-CHECKLIST.md", redesign)
 
-    def test_both_entry_points_link_to_shared_screen_correction(self) -> None:
+    def test_every_flow_links_to_shared_screen_correction(self) -> None:
         section = "5-화면-교정-절차"
         checklist = read_doc("skills/gx-design/ANTI-TELL-CHECKLIST.md")
         self.assertIn("## 5. 화면 교정 절차", checklist.splitlines())
-        for skill, relative_link in (
-            ("gx-design", "ANTI-TELL-CHECKLIST.md"),
-            ("gx-redesign", "../gx-design/ANTI-TELL-CHECKLIST.md"),
-        ):
-            with self.subTest(skill=skill):
-                entry_point = read_doc(f"skills/{skill}/SKILL.md")
-                self.assertIn(f"]({relative_link}#{section})", entry_point)
+        for flow in (NEW_FLOW, AUDIT_FLOW, REDESIGN_FLOW):
+            with self.subTest(flow=flow):
+                self.assertIn(f"](ANTI-TELL-CHECKLIST.md#{section})", read_doc(flow))
 
     def test_no_new_diagnostic_catalog_exists(self) -> None:
         self.assertFalse(
