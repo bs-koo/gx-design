@@ -11,7 +11,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import urlsplit
 
 
@@ -64,7 +64,7 @@ class ReviewServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
-def create_server(directory, port=None):
+def create_server(directory, port=None, exit_on_submit=False):
     index = (directory / "index.html").read_bytes()
     round_id, options = read_round(index)
     full_path = directory / "full.json"
@@ -112,6 +112,9 @@ def create_server(directory, port=None):
                 self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
             self.respond(HTTPStatus.OK, "application/json", b'{"saved":true}')
+            if exit_on_submit:
+                # Stopped from another thread, after the page has its answer: shutdown waits for the serving loop.
+                Thread(target=server.shutdown, daemon=True).start()
 
         def respond(self, status, content_type, body):
             self.send_response(status)
@@ -142,9 +145,13 @@ def main():
     parser.add_argument("output_dir", type=Path, help="directory containing generated index.html and full.json")
     parser.add_argument("--port", type=int,
                         help="loopback port (default: one that stays the same for this round, or a free one if it is taken)")
+    parser.add_argument("--exit-on-submit", action="store_true",
+                        help="stop once choices are saved and print their path, so whoever waits on this command "
+                             "learns that the answer has arrived")
     args = parser.parse_args()
+    directory = args.output_dir.resolve()
     try:
-        server, url = create_server(args.output_dir.resolve(), args.port)
+        server, url = create_server(directory, args.port, args.exit_on_submit)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"{error}\n")
     with server:
@@ -152,7 +159,9 @@ def main():
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            pass
+            return
+    # Serving only ends by itself after a saved submission.
+    print(directory / "choices.json", flush=True)
 
 
 if __name__ == "__main__":

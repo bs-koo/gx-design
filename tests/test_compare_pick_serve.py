@@ -3,6 +3,8 @@ import http.client
 import importlib.util
 from datetime import datetime, timedelta, timezone
 import json
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -166,6 +168,59 @@ class ReviewServerTests(unittest.TestCase):
             self.assertEqual(request(free, "GET", free.path), 200)
             self.assertNotEqual(free.port, 0)
         self.assertNotEqual(stable.port, 0)
+
+    def serving(self, **options):
+        server, url = self.serve.create_server(self.directory, **options)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def stop():
+            if thread.is_alive():
+                server.shutdown()
+            server.server_close()
+            thread.join()
+
+        self.addCleanup(stop)
+        return urlsplit(url), thread
+
+    def test_server_keeps_running_after_a_submission_unless_asked_to_stop(self):
+        body = {"roundId": "round-1", "choices": {"CH-01": {"pick": "after", "memo": ""}}}
+        url, thread = self.serving()
+        self.assertEqual(submit(url, body), 200)
+        thread.join(timeout=1)
+        self.assertTrue(thread.is_alive())
+
+    def test_exit_on_submit_stops_serving_once_the_choices_are_saved(self):
+        body = {"roundId": "round-1", "choices": {"CH-01": {"pick": "after", "memo": ""}}}
+        url, thread = self.serving(exit_on_submit=True)
+        self.assertEqual(submit(url, body), 200)
+        thread.join(timeout=5)
+        self.assertFalse(thread.is_alive(), "a host waiting on the server must learn that the answer arrived")
+        self.assertTrue(self.choices.exists())
+
+    def test_refused_submission_does_not_stop_the_server(self):
+        url, thread = self.serving(exit_on_submit=True)
+        self.assertEqual(submit(url, {"roundId": "round-0", "choices": {"CH-01": {"pick": "after", "memo": ""}}}), 400)
+        thread.join(timeout=1)
+        self.assertTrue(thread.is_alive())
+
+    def test_command_exits_cleanly_and_names_the_saved_file_after_a_submission(self):
+        process = subprocess.Popen(
+            [sys.executable, "-B", "-u", str(TOOLS / "serve.py"), str(self.directory), "--port", "0",
+             "--exit-on-submit"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        try:
+            url = urlsplit(process.stdout.readline().strip())
+            body = {"roundId": "round-1", "choices": {"CH-01": {"pick": "after", "memo": ""}}}
+            self.assertEqual(submit(url, body), 200)
+            output, errors = process.communicate(timeout=10)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+        self.assertEqual(process.returncode, 0, errors)
+        self.assertEqual(Path(output.strip()), self.choices.resolve())
 
 
 if __name__ == "__main__":
